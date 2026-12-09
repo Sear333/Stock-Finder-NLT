@@ -1,0 +1,2693 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Finder NLT — Arval, Ayvens &amp; Leasys</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Font: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    .dropzone-active {
+      border-color: #2563eb !important;
+      background-color: #eff6ff !important;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    .animate-spin-fast {
+      animation: spin 0.7s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-blue-600 selection:text-white">
+
+  <!-- Toast Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Immediate Processing Status Modal / Banner -->
+  <div id="loading-overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs">
+    <div class="bg-white rounded-2xl p-6 shadow-2xl border border-slate-200 flex items-center gap-4 max-w-md mx-4">
+      <div class="w-10 h-10 rounded-full border-4 border-blue-100 border-t-blue-600 animate-spin-fast shrink-0"></div>
+      <div class="min-w-0">
+        <h3 class="text-sm font-bold text-slate-900">Importazione stock in corso...</h3>
+        <p id="loading-status-text" class="text-xs text-slate-600 mt-1 break-words">Lettura file selezionato...</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-[1640px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 flex items-center justify-center text-white shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M8 17h.01M16 17h.01M3 11l1.5-4.5A2 2 0 016.4 5h11.2a2 2 0 011.9 1.5L21 11m-18 0h18v5a1 1 0 01-1 1h-1a1 1 0 01-1-1v-1H6v1a1 1 0 01-1 1H4a1 1 0 01-1-1v-5z"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900 truncate">Stock Finder NLT</h1>
+            <span class="hidden sm:inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+              Arval • Ayvens • Leasys
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden md:block">Motore nativo offline-ready per pronta consegna e veicoli in arrivo</p>
+        </div>
+      </div>
+
+      <!-- Header Controls -->
+      <div class="flex items-center gap-2">
+        <button id="btn-toggle-upload-panel" type="button" aria-expanded="false" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white shadow-xs transition cursor-pointer select-none">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/>
+          </svg>
+          <span>Carica File</span>
+          <svg id="upload-panel-chevron" class="w-3.5 h-3.5 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7"/>
+          </svg>
+        </button>
+
+        <button id="btn-export-csv" type="button" disabled class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-xs transition cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed">
+          <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+          </svg>
+          <span class="hidden md:inline">Esporta Filtrati (.csv)</span>
+        </button>
+
+        <button id="btn-mobile-filters" type="button" class="lg:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-900 text-white cursor-pointer">
+          <span>Filtri</span>
+          <span id="mobile-filter-badge" class="hidden px-1.5 py-0.2 rounded-full bg-blue-500 text-white text-[10px]">0</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Hidden File Input (Single Source of Truth) -->
+  <input id="file-input" type="file" accept=".xlsx,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,text/csv" multiple class="hidden" />
+
+  <!-- Single Top Collapsible Upload & Provider Status Panel (Closed by Default) -->
+  <section id="upload-panel-section" class="hidden bg-slate-900 text-white border-b border-slate-800 shadow-lg">
+    <div class="max-w-[1640px] mx-auto px-4 sm:px-6 py-4 space-y-4">
+
+      <!-- Panel Top Bar with Close Action -->
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-slate-800">
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-400">Gestione Listini Stock</span>
+          <span id="storage-mode-badge" class="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700">Memoria pronta</span>
+          <span id="total-db-badge" class="text-xs font-extrabold text-white bg-slate-800 px-2.5 py-0.5 rounded-full">0 veicoli</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-clear-all" type="button" class="hidden px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-500/15 hover:bg-rose-600 text-rose-300 hover:text-white border border-rose-500/30 transition cursor-pointer">
+            Svuota tutto
+          </button>
+          <button id="btn-close-upload-panel" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
+            <span>Chiudi</span>
+            <span>✕</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 3 Provider Status Boxes (Arval, Ayvens, Leasys) -->
+      <div id="provider-cards-grid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+
+      <!-- Drag & Drop Zone + Explicit Sfoglia File Button -->
+      <div id="dropzone" class="border-2 border-dashed border-slate-600 hover:border-blue-400 rounded-2xl p-4 bg-slate-800/70 transition flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-3.5 text-center sm:text-left">
+          <div class="w-11 h-11 rounded-xl bg-blue-500/20 text-blue-400 flex items-center justify-center shrink-0">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
+            </svg>
+          </div>
+          <div>
+            <h2 class="text-sm font-bold text-white">Trascina qui i file stock oppure usa il pulsante Sfoglia File</h2>
+            <p class="text-xs text-slate-300 mt-0.5">
+              Supporta <strong>Arval</strong> (<code>.xlsx</code>), <strong>Ayvens</strong> (<code>.csv</code>) e <strong>Leasys</strong> (<code>.xlsx</code>) — anche selezionati tutti insieme.
+            </p>
+          </div>
+        </div>
+        <label for="file-input" onclick="event.stopPropagation()" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-500 text-xs font-bold text-white shadow-sm transition cursor-pointer shrink-0 select-none">
+          Sfoglia File
+        </label>
+      </div>
+
+      <!-- Import Progress & Diagnostics Log -->
+      <div id="diag-bar" class="hidden bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-[11px] text-slate-300 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span id="diag-last-msg" class="truncate text-emerald-300 font-medium">Pronto</span>
+          <button id="btn-toggle-diag" type="button" class="text-slate-400 hover:text-white underline shrink-0 cursor-pointer">Mostra/Nascondi Log</button>
+        </div>
+        <div id="diag-log-box" class="hidden max-h-24 overflow-y-auto bg-slate-950 rounded-lg p-2 font-mono text-[10px] text-slate-300 space-y-0.5 border border-slate-800"></div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- Main Workspace -->
+  <div class="max-w-[1640px] w-full mx-auto px-4 sm:px-6 py-5 flex-1 flex flex-col lg:flex-row gap-5">
+
+    <!-- Left Filter Sidebar -->
+    <aside id="filter-sidebar" class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs hidden lg:static lg:block lg:bg-transparent lg:backdrop-blur-none lg:w-80 xl:w-[340px] shrink-0">
+      <div class="bg-white w-full max-w-sm lg:max-w-none h-full lg:h-auto lg:rounded-2xl border-r lg:border border-slate-200 shadow-xl lg:shadow-xs flex flex-col overflow-hidden lg:sticky lg:top-20 lg:max-h-[calc(100vh-6rem)]">
+
+        <!-- Sidebar Header -->
+        <div class="px-4 py-3 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+          <div class="flex items-center gap-2">
+            <h2 class="text-sm font-bold text-slate-900">Filtri Ricerca</h2>
+            <span id="active-filters-count" class="hidden px-2 py-0.5 rounded-full text-[11px] font-bold bg-blue-100 text-blue-700">0</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-reset-filters" type="button" class="text-xs font-semibold text-rose-600 hover:text-rose-700 transition cursor-pointer">
+              Reset
+            </button>
+            <button id="btn-close-mobile-filters" type="button" class="lg:hidden p-1.5 rounded-lg text-slate-500 hover:bg-slate-200 cursor-pointer">
+              ✕
+            </button>
+          </div>
+        </div>
+
+        <!-- Scrollable Filter Controls -->
+        <div class="p-4 overflow-y-auto flex-1 space-y-4 text-sm">
+
+          <!-- 1. Categoria Veicolo: Auto vs Furgoni -->
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Categoria Veicolo</label>
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
+              <button type="button" data-filter-category="ALL" class="cat-pill py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer bg-white text-slate-900 shadow-xs">
+                Tutti
+              </button>
+              <button type="button" data-filter-category="Auto" class="cat-pill py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:text-slate-900">
+                🚗 Auto
+              </button>
+              <button type="button" data-filter-category="Furgone" class="cat-pill py-1.5 px-2 rounded-lg text-xs font-bold transition cursor-pointer text-slate-600 hover:text-slate-900">
+                🚐 Furgoni
+              </button>
+            </div>
+          </div>
+
+          <!-- 2. Stato Disponibilità (Default: Solo Disponibili) -->
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Stato Disponibilità</label>
+            <select id="filter-status" class="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-slate-50 text-slate-800 focus:bg-white focus:outline-none focus:border-blue-500 cursor-pointer">
+              <option value="Disponibile" selected>Solo Disponibili (Libere)</option>
+              <option value="DISP_TRANSITO">Disponibili + In Transito</option>
+              <option value="In Transito">Solo In Transito</option>
+              <option value="Opzionata">Solo Opzionate</option>
+              <option value="ALL">Tutte (incl. Opzionate)</option>
+            </select>
+          </div>
+
+          <!-- 3. Noleggiatore (Multi-toggle pills) -->
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Noleggiatore</label>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-provider-pill="Arval" class="prov-pill py-1.5 px-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:border-emerald-400 transition cursor-pointer">
+                Arval
+              </button>
+              <button type="button" data-provider-pill="Ayvens" class="prov-pill py-1.5 px-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:border-cyan-400 transition cursor-pointer">
+                Ayvens
+              </button>
+              <button type="button" data-provider-pill="Leasys" class="prov-pill py-1.5 px-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:border-rose-400 transition cursor-pointer">
+                Leasys
+              </button>
+            </div>
+          </div>
+
+          <!-- 4. Alimentazione -->
+          <div class="border-t border-slate-100 pt-3.5">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Alimentazione</label>
+            <div id="filter-fuel-list" class="space-y-1"></div>
+          </div>
+
+          <!-- 5. Segmento di Vettura -->
+          <div class="border-t border-slate-100 pt-3.5">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Segmento di Vettura</label>
+            <div id="filter-segment-list" class="space-y-1 max-h-52 overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- 6. Marca -->
+          <div class="border-t border-slate-100 pt-3.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Marca</label>
+              <span id="brand-selected-hint" class="text-[11px] font-bold text-blue-600 hidden"></span>
+            </div>
+            <input id="brand-search-input" type="text" placeholder="Filtra marche..." class="w-full px-2.5 py-1.5 mb-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-blue-500" />
+            <div id="filter-brand-list" class="space-y-1 max-h-40 overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- 7. Modello (dinamico sulle marche selezionate) -->
+          <div class="border-t border-slate-100 pt-3.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <label class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Modello</label>
+              <span id="model-selected-hint" class="text-[11px] font-bold text-blue-600 hidden"></span>
+            </div>
+            <input id="model-search-input" type="text" placeholder="Filtra modelli..." class="w-full px-2.5 py-1.5 mb-1.5 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-blue-500" />
+            <div id="filter-model-list" class="space-y-1 max-h-40 overflow-y-auto pr-1"></div>
+          </div>
+
+          <!-- 8. Cambio -->
+          <div class="border-t border-slate-100 pt-3.5">
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5">Cambio</label>
+            <div class="grid grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl">
+              <button type="button" data-filter-transmission="ALL" class="trans-pill py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer bg-white text-slate-900 shadow-xs">
+                Tutti
+              </button>
+              <button type="button" data-filter-transmission="Automatico" class="trans-pill py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">
+                Automatico
+              </button>
+              <button type="button" data-filter-transmission="Manuale" class="trans-pill py-1.5 px-2 rounded-lg text-xs font-semibold transition cursor-pointer text-slate-600 hover:text-slate-900">
+                Manuale
+              </button>
+            </div>
+          </div>
+
+          <!-- 9. Immatricolazione / Targa -->
+          <div class="border-t border-slate-100 pt-3.5 space-y-3">
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Immatricolazione / Targa</label>
+              <select id="filter-plate-status" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-blue-500">
+                <option value="ALL">Tutte (Targate + Da Immatricolare)</option>
+                <option value="TARGATA">Già Targate / Immatricolate</option>
+                <option value="DA_IMMATRICOLARE">Da Immatricolare</option>
+              </select>
+            </div>
+
+            <!-- 10. Tempi di Consegna -->
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Tempi di Consegna</label>
+              <select id="filter-delivery-time" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-blue-500">
+                <option value="ALL">Tutti i tempi di consegna</option>
+                <option value="ENTRO_4">Pronta Consegna / ≤ 4 sett.</option>
+                <option value="ENTRO_8">Entro 8 settimane</option>
+                <option value="ENTRO_12">Entro 12 settimane</option>
+                <option value="OLTRE_12">Oltre 12 settimane</option>
+              </select>
+            </div>
+
+            <!-- 11. Extra NLT -->
+            <label class="flex items-center justify-between p-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer select-none">
+              <span class="text-xs font-semibold text-slate-700">Solo idonee Neopatentati</span>
+              <input id="filter-neopatentati" type="checkbox" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+            </label>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Campagna / Promo / Basket</label>
+              <select id="filter-campaign" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-white focus:outline-none focus:border-blue-500">
+                <option value="ALL">Tutte le campagne</option>
+              </select>
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Ubicazione / Piazzale</label>
+              <input id="filter-location" type="text" placeholder="Es. Milano, Roma, Galdieri..." class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500" />
+            </div>
+
+            <div>
+              <label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">Fascia Prezzo Listino (€)</label>
+              <div class="flex items-center gap-2">
+                <input id="filter-price-min" type="number" placeholder="Min €" class="w-1/2 px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500" />
+                <input id="filter-price-max" type="number" placeholder="Max €" class="w-1/2 px-2.5 py-1.5 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-blue-500" />
+              </div>
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </aside>
+
+    <!-- Right Main Content Area -->
+    <main class="flex-1 min-w-0 flex flex-col gap-4">
+
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-6 gap-3">
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-[11px] font-semibold text-slate-500">Vetture Filtrate</p>
+          <p id="kpi-total" class="text-2xl font-extrabold text-slate-900 mt-0.5">0</p>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-[11px] font-semibold text-emerald-700">Disponibili (Libere)</p>
+          <p id="kpi-available" class="text-2xl font-extrabold text-emerald-600 mt-0.5">0</p>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-[11px] font-semibold text-sky-700">In Transito</p>
+          <p id="kpi-transit" class="text-2xl font-extrabold text-sky-600 mt-0.5">0</p>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-[11px] font-semibold text-amber-700">Opzionate</p>
+          <p id="kpi-optioned" class="text-2xl font-extrabold text-amber-600 mt-0.5">0</p>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-[11px] font-semibold text-slate-500">Auto vs Furgoni</p>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span class="text-sm font-extrabold text-slate-900">🚗 <span id="kpi-auto">0</span></span>
+            <span class="text-slate-300">|</span>
+            <span class="text-sm font-extrabold text-indigo-700">🚐 <span id="kpi-van">0</span></span>
+          </div>
+        </div>
+        <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
+          <p class="text-[11px] font-semibold text-slate-500">Per Provider</p>
+          <div class="flex items-center gap-1.5 mt-1.5 text-[11px] font-extrabold">
+            <span class="px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200" title="Arval">AR <span id="kpi-arval">0</span></span>
+            <span class="px-1.5 py-0.5 rounded bg-cyan-50 text-cyan-700 border border-cyan-200" title="Ayvens">AY <span id="kpi-ayvens">0</span></span>
+            <span class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200" title="Leasys">LE <span id="kpi-leasys">0</span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search & Sort Bar -->
+      <div class="bg-white p-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+        <div class="relative flex-1">
+          <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 115 11a6 6 0 0112 0z"/>
+          </svg>
+          <input id="global-search" type="text" placeholder="Ricerca rapida: Marca, Modello, Versione, Targa, Rif./ID, Colore, Ubicazione..." class="w-full pl-10 pr-8 py-2 text-sm rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition" />
+          <button id="btn-clear-search" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 font-bold cursor-pointer">×</button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <select id="sort-select" class="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-none focus:border-blue-500 cursor-pointer">
+            <option value="brand_asc">Ordina: Marca &amp; Modello (A-Z)</option>
+            <option value="brand_desc">Ordina: Marca &amp; Modello (Z-A)</option>
+            <option value="status_asc">Ordina: Stato Disponibilità</option>
+            <option value="delivery_asc">Ordina: Consegna (Più rapida)</option>
+            <option value="price_asc">Ordina: Prezzo Listino (Crescente)</option>
+            <option value="price_desc">Ordina: Prezzo Listino (Decrescente)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Active Chips Strip -->
+      <div id="active-chips-bar" class="hidden flex-wrap items-center gap-1.5"></div>
+
+      <!-- Empty State (Informational Only — No Duplicate Upload Box) -->
+      <div id="empty-state" class="bg-white rounded-2xl border border-slate-200 p-10 sm:p-14 text-center flex flex-col items-center justify-center shadow-xs">
+        <div class="w-14 h-14 rounded-2xl bg-slate-100 text-slate-500 flex items-center justify-center mb-3.5">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/>
+          </svg>
+        </div>
+        <h3 class="text-base sm:text-lg font-extrabold text-slate-900">Nessun listino caricato al momento</h3>
+        <p class="text-xs sm:text-sm text-slate-500 max-w-md mt-1.5 leading-relaxed">
+          Premi il pulsante <strong>Carica File</strong> nella barra in alto per aprire il pannello di importazione e selezionare i file <strong>Arval</strong>, <strong>Ayvens</strong> o <strong>Leasys</strong>.
+        </p>
+      </div>
+
+      <!-- No Match State -->
+      <div id="no-match-state" class="hidden bg-white rounded-2xl border border-slate-200 p-10 text-center flex flex-col items-center justify-center shadow-xs">
+        <h3 class="text-base font-bold text-slate-900">Nessun veicolo trovato con questi filtri</h3>
+        <p class="text-xs sm:text-sm text-slate-500 max-w-md mt-1">
+          Prova a modificare i filtri selezionati oppure cambia lo <strong>Stato Disponibilità</strong> su <em>"Tutte (incl. Opzionate)"</em>.
+        </p>
+        <button id="btn-nomatch-reset" type="button" class="mt-4 px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 text-white hover:bg-slate-800 transition cursor-pointer">
+          Ripristina tutti i filtri
+        </button>
+      </div>
+
+      <!-- Paginated Data Table -->
+      <div id="results-table-wrapper" class="hidden bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse">
+            <thead>
+              <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                <th data-sort-col="provider" class="py-3 px-3.5 cursor-pointer hover:text-slate-900 select-none">Provider / Stato ↕</th>
+                <th data-sort-col="segment" class="py-3 px-3.5 cursor-pointer hover:text-slate-900 select-none">Categoria / Segmento ↕</th>
+                <th data-sort-col="brand" class="py-3 px-3.5 cursor-pointer hover:text-slate-900 select-none">Marca &amp; Modello ↕</th>
+                <th class="py-3 px-3.5">Versione &amp; Promo</th>
+                <th data-sort-col="fuel" class="py-3 px-3.5 cursor-pointer hover:text-slate-900 select-none">Alimentazione &amp; Cambio ↕</th>
+                <th class="py-3 px-3.5">Colore &amp; Targa</th>
+                <th data-sort-col="delivery" class="py-3 px-3.5 cursor-pointer hover:text-slate-900 select-none">Ubicazione / Consegna ↕</th>
+                <th class="py-3 px-3.5 text-right">Dettagli</th>
+              </tr>
+            </thead>
+            <tbody id="results-table-body" class="divide-y divide-slate-100 text-xs"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Pagination Controls -->
+      <div id="pagination-bar" class="hidden bg-white px-4 py-3 rounded-2xl border border-slate-200 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+        <div id="pagination-info" class="text-slate-600 font-medium">Mostrando 1–50 di 0 veicoli</div>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-page-first" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 cursor-pointer font-semibold">«</button>
+          <button id="btn-page-prev" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 cursor-pointer font-semibold">Precedente</button>
+          <span id="pagination-page-label" class="px-3 py-1.5 font-bold text-slate-800">Pagina 1 di 1</span>
+          <button id="btn-page-next" type="button" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 cursor-pointer font-semibold">Successiva</button>
+          <button id="btn-page-last" type="button" class="px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 disabled:opacity-40 cursor-pointer font-semibold">»</button>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- Vehicle Detail Modal -->
+  <div id="detail-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+    <div class="bg-white w-full max-w-3xl max-h-[90vh] rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden">
+      <div class="px-6 py-4 border-b border-slate-200 flex items-start justify-between gap-4 bg-slate-50">
+        <div>
+          <div id="modal-badges" class="flex flex-wrap items-center gap-2 mb-1.5"></div>
+          <h3 id="modal-title" class="text-lg sm:text-xl font-extrabold text-slate-900">Dettaglio Veicolo</h3>
+          <p id="modal-subtitle" class="text-xs sm:text-sm text-slate-600 mt-0.5"></p>
+        </div>
+        <button id="btn-close-modal" type="button" class="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-200/70 transition cursor-pointer font-bold">✕</button>
+      </div>
+
+      <div id="modal-body" class="p-6 overflow-y-auto space-y-5 text-sm"></div>
+
+      <div class="px-6 py-3.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-3">
+        <label class="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer select-none">
+          <input id="chk-include-provider-quote" type="checkbox" class="w-4 h-4 rounded text-blue-600 focus:ring-blue-500" />
+          <span>Includi nome noleggiatore e rif. interno</span>
+        </label>
+        <div class="flex items-center gap-2">
+          <button id="btn-copy-quote" type="button" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs sm:text-sm font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition cursor-pointer">
+            <span>Copia Scheda per Cliente (WhatsApp / Email)</span>
+          </button>
+          <button id="btn-close-modal-footer" type="button" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 transition cursor-pointer">
+            Chiudi
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Self-Contained Native Application Script (Zero CDN Dependencies for Parsing) -->
+  <script>
+    (function () {
+      'use strict';
+
+      // =========================================================================
+      // 1. GLOBAL STATE & IN-MEMORY + SAFE INDEXED-DB STORAGE
+      // =========================================================================
+      window.__stockMemoryStore = {
+        vehicles: [],
+        sources: []
+      };
+
+      const state = {
+        vehicles: [],
+        filtered: [],
+        sources: [],
+        page: 1,
+        pageSize: 50,
+        selectedVehicle: null,
+        filters: {
+          search: '',
+          category: 'ALL',         // 'ALL' | 'Auto' | 'Furgone'
+          status: 'Disponibile',   // 'Disponibile' | 'DISP_TRANSITO' | 'In Transito' | 'Opzionata' | 'ALL'
+          providers: new Set(),    // empty = all; or subset of {'Arval', 'Ayvens', 'Leasys'}
+          fuels: new Set(),
+          segments: new Set(),
+          brands: new Set(),
+          models: new Set(),
+          transmission: 'ALL',     // 'ALL' | 'Automatico' | 'Manuale'
+          plateStatus: 'ALL',      // 'ALL' | 'TARGATA' | 'DA_IMMATRICOLARE'
+          deliveryTime: 'ALL',     // 'ALL' | 'ENTRO_4' | 'ENTRO_8' | 'ENTRO_12' | 'OLTRE_12'
+          neopatentati: false,
+          campaign: 'ALL',
+          location: '',
+          priceMin: '',
+          priceMax: '',
+          sort: 'brand_asc'
+        }
+      };
+
+      const FUEL_ORDER = [
+        'Benzina',
+        'Diesel',
+        'Ibrido Mild (Benzina)',
+        'Ibrido Mild (Diesel)',
+        'Ibrido Full',
+        'Ibrido Plug-in',
+        'Elettrico',
+        'GPL/Metano'
+      ];
+
+      const SEGMENT_ORDER = [
+        'Citycar (Seg. A)',
+        'Utilitarie (Seg. B)',
+        'Berline & SW (Seg. C/D)',
+        'B-SUV / Crossover',
+        'C-SUV',
+        'D-SUV / E-SUV',
+        'Lusso / Sportive',
+        'Furgoni Compatti (Van Small)',
+        'Furgoni Medi (Van Medium)',
+        'Furgoni Grandi (Van Large)',
+        'Pick-Up / Allestiti'
+      ];
+
+      // =========================================================================
+      // 2. DIAGNOSTICS & UI FEEDBACK HELPERS
+      // =========================================================================
+      function logDiag(msg, isError = false) {
+        const diagBar = document.getElementById('diag-bar');
+        const diagLast = document.getElementById('diag-last-msg');
+        const logBox = document.getElementById('diag-log-box');
+
+        diagBar.classList.remove('hidden');
+        diagLast.textContent = msg;
+        diagLast.className = isError ? 'truncate text-rose-400 font-semibold' : 'truncate text-emerald-300';
+
+        const time = new Date().toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        const line = document.createElement('div');
+        line.className = isError ? 'text-rose-400' : 'text-slate-300';
+        line.textContent = `[${time}] ${msg}`;
+        logBox.appendChild(line);
+        logBox.scrollTop = logBox.scrollHeight;
+      }
+
+      function setLoading(show, text = '') {
+        const overlay = document.getElementById('loading-overlay');
+        if (text) {
+          document.getElementById('loading-status-text').textContent = text;
+        }
+        if (show) {
+          overlay.classList.remove('hidden');
+          overlay.classList.add('flex');
+        } else {
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex');
+        }
+      }
+
+      function showToast(message, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        const styles = type === 'success'
+          ? 'bg-slate-900 border-emerald-500 text-white'
+          : type === 'error'
+          ? 'bg-rose-950 border-rose-500 text-white'
+          : 'bg-slate-900 border-blue-500 text-white';
+
+        toast.className = `pointer-events-auto px-4 py-3 rounded-xl border-l-4 shadow-xl text-xs sm:text-sm font-semibold max-w-sm transition-all duration-200 ${styles}`;
+        toast.textContent = message;
+        container.appendChild(toast);
+
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transform = 'translateY(8px)';
+          setTimeout(() => toast.remove(), 220);
+        }, 4200);
+      }
+
+      // =========================================================================
+      // 3. SAFE PERSISTENCE (MEMORY FIRST + OPTIONAL INDEXED-DB)
+      // =========================================================================
+      const DB_NAME = 'StockFinderNLT_Native_DB';
+      const DB_STORE = 'stock_v3';
+
+      async function saveStorage() {
+        window.__stockMemoryStore.vehicles = state.vehicles;
+        window.__stockMemoryStore.sources = state.sources;
+
+        try {
+          if (!window.indexedDB) {
+            document.getElementById('storage-mode-badge').textContent = 'RAM attiva';
+            return;
+          }
+          const db = await new Promise((resolve, reject) => {
+            const req = window.indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+              const d = e.target.result;
+              if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE);
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+
+          await new Promise((resolve, reject) => {
+            const tx = db.transaction(DB_STORE, 'readwrite');
+            const store = tx.objectStore(DB_STORE);
+            store.put(state.vehicles, 'vehicles');
+            store.put(state.sources, 'sources');
+            tx.oncomplete = () => resolve();
+            tx.onerror = () => reject(tx.error);
+          });
+          document.getElementById('storage-mode-badge').textContent = 'Salvato in locale';
+        } catch (err) {
+          document.getElementById('storage-mode-badge').textContent = 'RAM attiva (Sandbox)';
+          logDiag('Storage persistente bloccato dal browser: archivio mantenuto in memoria RAM.', false);
+        }
+      }
+
+      async function loadStorage() {
+        try {
+          if (!window.indexedDB) return { vehicles: [], sources: [] };
+          const db = await new Promise((resolve, reject) => {
+            const req = window.indexedDB.open(DB_NAME, 1);
+            req.onupgradeneeded = (e) => {
+              const d = e.target.result;
+              if (!d.objectStoreNames.contains(DB_STORE)) d.createObjectStore(DB_STORE);
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+
+          return await new Promise((resolve) => {
+            const tx = db.transaction(DB_STORE, 'readonly');
+            const store = tx.objectStore(DB_STORE);
+            const rV = store.get('vehicles');
+            const rS = store.get('sources');
+            tx.oncomplete = () => resolve({ vehicles: rV.result || [], sources: rS.result || [] });
+            tx.onerror = () => resolve({ vehicles: [], sources: [] });
+          });
+        } catch (err) {
+          document.getElementById('storage-mode-badge').textContent = 'RAM attiva (Sandbox)';
+          return {
+            vehicles: window.__stockMemoryStore.vehicles || [],
+            sources: window.__stockMemoryStore.sources || []
+          };
+        }
+      }
+
+      async function clearStorage() {
+        window.__stockMemoryStore = { vehicles: [], sources: [] };
+        try {
+          if (!window.indexedDB) return;
+          const db = await new Promise((resolve, reject) => {
+            const req = window.indexedDB.open(DB_NAME, 1);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+          });
+          const tx = db.transaction(DB_STORE, 'readwrite');
+          tx.objectStore(DB_STORE).clear();
+        } catch (err) {
+          // Ignore sandbox errors
+        }
+      }
+
+      // =========================================================================
+      // 4. ZERO-DEPENDENCY NATIVE XLSX (ZIP + XML) & RFC-4180 CSV PARSER
+      // =========================================================================
+
+      // --- 4A. Pure-JS ZIP Central Directory Reader + DecompressionStream ---
+      async function unzipXlsxEntries(arrayBuffer) {
+        const bytes = new Uint8Array(arrayBuffer);
+        const view = new DataView(arrayBuffer);
+        const decoder = new TextDecoder('utf-8');
+
+        // Locate End of Central Directory (EOCD signature: 0x06054b50) scanning backwards
+        let eocdOffset = -1;
+        const minScan = Math.max(0, bytes.length - 65558);
+        for (let i = bytes.length - 22; i >= minScan; i--) {
+          if (view.getUint32(i, true) === 0x06054b50) {
+            eocdOffset = i;
+            break;
+          }
+        }
+        if (eocdOffset === -1) {
+          throw new Error('File ZIP/XLSX non valido (firma EOCD non trovata).');
+        }
+
+        const totalEntries = view.getUint16(eocdOffset + 10, true);
+        const centralDirOffset = view.getUint32(eocdOffset + 16, true);
+
+        const entries = new Map();
+        let ptr = centralDirOffset;
+
+        for (let i = 0; i < totalEntries; i++) {
+          if (ptr + 46 > bytes.length) break;
+          const sig = view.getUint32(ptr, true);
+          if (sig !== 0x02014b50) break;
+
+          const compressionMethod = view.getUint16(ptr + 10, true);
+          const compressedSize = view.getUint32(ptr + 20, true);
+          const uncompressedSize = view.getUint32(ptr + 24, true);
+          const fileNameLength = view.getUint16(ptr + 28, true);
+          const extraFieldLength = view.getUint16(ptr + 30, true);
+          const commentLength = view.getUint16(ptr + 32, true);
+          const localHeaderOffset = view.getUint32(ptr + 42, true);
+
+          const fileName = decoder.decode(bytes.subarray(ptr + 46, ptr + 46 + fileNameLength));
+          entries.set(fileName, {
+            fileName,
+            compressionMethod,
+            compressedSize,
+            uncompressedSize,
+            localHeaderOffset
+          });
+
+          ptr += 46 + fileNameLength + extraFieldLength + commentLength;
+        }
+
+        async function readEntryText(targetPath) {
+          const cleanTarget = targetPath.replace(/^\/+/, '');
+          let entry = entries.get(cleanTarget);
+          if (!entry) {
+            // Case-insensitive lookup fallback
+            for (const [k, v] of entries.entries()) {
+              if (k.toLowerCase() === cleanTarget.toLowerCase()) {
+                entry = v;
+                break;
+              }
+            }
+          }
+          if (!entry) return null;
+
+          const lho = entry.localHeaderOffset;
+          if (view.getUint32(lho, true) !== 0x04034b50) {
+            throw new Error(`Header locale corrotto per ${cleanTarget}`);
+          }
+          const localNameLen = view.getUint16(lho + 26, true);
+          const localExtraLen = view.getUint16(lho + 28, true);
+          const dataStart = lho + 30 + localNameLen + localExtraLen;
+          const compressedSlice = bytes.subarray(dataStart, dataStart + entry.compressedSize);
+
+          if (entry.compressionMethod === 0) {
+            return decoder.decode(compressedSlice);
+          } else if (entry.compressionMethod === 8) {
+            if (typeof DecompressionStream === 'undefined') {
+              throw new Error('Browser non supporta DecompressionStream per file .xlsx.');
+            }
+            const ds = new DecompressionStream('deflate-raw');
+            const writer = ds.writable.getWriter();
+            writer.write(compressedSlice);
+            writer.close();
+            const decompressedBuffer = await new Response(ds.readable).arrayBuffer();
+            return decoder.decode(decompressedBuffer);
+          } else {
+            throw new Error(`Metodo di compressione ZIP non supportato (${entry.compressionMethod}).`);
+          }
+        }
+
+        return { entries, readEntryText };
+      }
+
+      // Convert Excel column letters (A -> 0, Z -> 25, AA -> 26)
+      function colLettersToIndex(letters) {
+        let index = 0;
+        for (let i = 0; i < letters.length; i++) {
+          index = index * 26 + (letters.charCodeAt(i) - 64);
+        }
+        return index - 1;
+      }
+
+      // Parse Excel serial date number (e.g. 46224) into DD/MM/YYYY
+      function excelSerialToItalianDate(serial) {
+        if (typeof serial !== 'number' || isNaN(serial) || serial < 20000 || serial > 80000) {
+          return String(serial);
+        }
+        const utcDays = Math.floor(serial - 25569);
+        const date = new Date(utcDays * 86400 * 1000);
+        if (isNaN(date.getTime())) return String(serial);
+        const dd = String(date.getUTCDate()).padStart(2, '0');
+        const mm = String(date.getUTCMonth() + 1).padStart(2, '0');
+        const yyyy = date.getUTCFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+      }
+
+      // Parse an entire .xlsx file into { sheets: [ { name, rows: [ {col: val} ] } ] }
+      async function parseXlsxNative(arrayBuffer) {
+        const zip = await unzipXlsxEntries(arrayBuffer);
+        const domParser = new DOMParser();
+
+        // 1. Parse Shared Strings if present
+        const sharedStrings = [];
+        const ssXml = await zip.readEntryText('xl/sharedStrings.xml');
+        if (ssXml) {
+          const ssDoc = domParser.parseFromString(ssXml, 'application/xml');
+          const siNodes = ssDoc.getElementsByTagName('si');
+          for (let i = 0; i < siNodes.length; i++) {
+            const tNodes = siNodes[i].getElementsByTagName('t');
+            let combined = '';
+            for (let j = 0; j < tNodes.length; j++) {
+              combined += tNodes[j].textContent || '';
+            }
+            sharedStrings.push(combined);
+          }
+        }
+
+        // 2. Map Relationship IDs (rId) -> Target paths from xl/_rels/workbook.xml.rels
+        const relMap = new Map();
+        const relsXml = await zip.readEntryText('xl/_rels/workbook.xml.rels');
+        if (relsXml) {
+          const relsDoc = domParser.parseFromString(relsXml, 'application/xml');
+          const relNodes = relsDoc.getElementsByTagName('Relationship');
+          for (let i = 0; i < relNodes.length; i++) {
+            const id = relNodes[i].getAttribute('Id');
+            let target = relNodes[i].getAttribute('Target') || '';
+            if (target.startsWith('/')) target = target.slice(1);
+            else if (!target.startsWith('xl/')) target = 'xl/' + target;
+            relMap.set(id, target);
+          }
+        }
+
+        // 3. Get Sheet list from xl/workbook.xml
+        const wbXml = await zip.readEntryText('xl/workbook.xml');
+        if (!wbXml) {
+          throw new Error('Struttura XLSX non valida: xl/workbook.xml mancante.');
+        }
+        const wbDoc = domParser.parseFromString(wbXml, 'application/xml');
+        const sheetNodes = wbDoc.getElementsByTagName('sheet');
+
+        const sheetInfos = [];
+        for (let i = 0; i < sheetNodes.length; i++) {
+          const name = sheetNodes[i].getAttribute('name') || `Sheet${i + 1}`;
+          const rId = sheetNodes[i].getAttribute('r:id') || sheetNodes[i].getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+          const path = (rId && relMap.get(rId)) || `xl/worksheets/sheet${i + 1}.xml`;
+          sheetInfos.push({ name, path });
+        }
+
+        // 4. Parse each worksheet XML into array of objects
+        const parsedSheets = [];
+        for (const info of sheetInfos) {
+          const sheetXml = await zip.readEntryText(info.path);
+          if (!sheetXml) continue;
+
+          const sDoc = domParser.parseFromString(sheetXml, 'application/xml');
+          const rowNodes = sDoc.getElementsByTagName('row');
+          if (rowNodes.length === 0) {
+            parsedSheets.push({ name: info.name, headers: [], rows: [] });
+            continue;
+          }
+
+          let headers = [];
+          const dataRows = [];
+
+          for (let rIdx = 0; rIdx < rowNodes.length; rIdx++) {
+            const cNodes = rowNodes[rIdx].getElementsByTagName('c');
+            const rowArray = [];
+
+            for (let cIdx = 0; cIdx < cNodes.length; cIdx++) {
+              const cell = cNodes[cIdx];
+              const ref = cell.getAttribute('r') || '';
+              const colMatch = ref.match(/^([A-Z]+)/);
+              const colIndex = colMatch ? colLettersToIndex(colMatch[1]) : cIdx;
+              const cellType = cell.getAttribute('t') || '';
+
+              let val = '';
+              if (cellType === 'inlineStr') {
+                const tNodes = cell.getElementsByTagName('t');
+                for (let k = 0; k < tNodes.length; k++) val += tNodes[k].textContent || '';
+              } else {
+                const vNode = cell.getElementsByTagName('v')[0];
+                const rawVal = vNode ? (vNode.textContent || '') : '';
+                if (cellType === 's') {
+                  const ssIdx = parseInt(rawVal, 10);
+                  val = !isNaN(ssIdx) && sharedStrings[ssIdx] !== undefined ? sharedStrings[ssIdx] : rawVal;
+                } else if (cellType === 'b') {
+                  val = rawVal === '1' ? 'TRUE' : 'FALSE';
+                } else if (cellType === 'str' || cellType === 'e') {
+                  val = rawVal;
+                } else if (rawVal !== '') {
+                  const num = Number(rawVal);
+                  val = !isNaN(num) ? num : rawVal;
+                }
+              }
+
+              rowArray[colIndex] = val;
+            }
+
+            if (rIdx === 0) {
+              headers = rowArray.map(h => String(h ?? '').trim());
+            } else {
+              // Skip completely empty rows
+              const hasContent = rowArray.some(cellVal => cellVal !== undefined && cellVal !== null && String(cellVal).trim() !== '');
+              if (!hasContent) continue;
+
+              const rowObj = {};
+              for (let hIdx = 0; hIdx < headers.length; hIdx++) {
+                const hName = headers[hIdx];
+                if (!hName) continue;
+                let cellVal = rowArray[hIdx] !== undefined ? rowArray[hIdx] : '';
+
+                // Convert Excel serial date numbers on date-related columns
+                if (
+                  typeof cellVal === 'number' &&
+                  /(data|scadenza|date|immatricolazione|disposizione)/i.test(hName)
+                ) {
+                  cellVal = excelSerialToItalianDate(cellVal);
+                }
+
+                rowObj[hName] = cellVal;
+              }
+              dataRows.push(rowObj);
+            }
+          }
+
+          parsedSheets.push({ name: info.name, headers, rows: dataRows });
+        }
+
+        return parsedSheets;
+      }
+
+      // --- 4B. Full RFC-4180 Multi-Line Quoted CSV Parser ---
+      function parseCsvNative(text, delimiter = ';') {
+        // Strip UTF-8 BOM if present
+        const cleanText = text.replace(/^\uFEFF/, '');
+        const rows = [];
+        let currentRow = [];
+        let currentField = '';
+        let inQuotes = false;
+
+        for (let i = 0; i < cleanText.length; i++) {
+          const ch = cleanText[i];
+          const nextCh = cleanText[i + 1];
+
+          if (inQuotes) {
+            if (ch === '"' && nextCh === '"') {
+              currentField += '"';
+              i++; // skip escaped quote
+            } else if (ch === '"') {
+              inQuotes = false;
+            } else {
+              currentField += ch;
+            }
+          } else {
+            if (ch === '"') {
+              inQuotes = true;
+            } else if (ch === delimiter) {
+              currentRow.push(currentField);
+              currentField = '';
+            } else if (ch === '\r' && nextCh === '\n') {
+              currentRow.push(currentField);
+              rows.push(currentRow);
+              currentRow = [];
+              currentField = '';
+              i++;
+            } else if (ch === '\n' || ch === '\r') {
+              currentRow.push(currentField);
+              rows.push(currentRow);
+              currentRow = [];
+              currentField = '';
+            } else {
+              currentField += ch;
+            }
+          }
+        }
+
+        if (currentField.length > 0 || currentRow.length > 0) {
+          currentRow.push(currentField);
+          rows.push(currentRow);
+        }
+
+        if (rows.length < 2) return [];
+
+        const headers = rows[0].map(h => h.trim());
+        const objects = [];
+
+        for (let r = 1; r < rows.length; r++) {
+          const rowArr = rows[r];
+          if (rowArr.length === 1 && rowArr[0].trim() === '') continue;
+          const obj = {};
+          for (let c = 0; c < headers.length; c++) {
+            const key = headers[c];
+            if (key) {
+              obj[key] = rowArr[c] !== undefined ? rowArr[c] : '';
+            }
+          }
+          objects.push(obj);
+        }
+
+        return objects;
+      }
+
+      // =========================================================================
+      // 5. VEHICLE CLASSIFICATION & NORMALIZATION ENGINE (ARVAL, AYVENS, LEASYS)
+      // =========================================================================
+
+      const VAN_MODELS = [
+        'transit', 'ducato', 'trafic', 'doblo', 'doblò', 'fiorino', 'scudo',
+        'talento', 'daily', 'sprinter', 'vito', 'citan', 'crafter', 'caddy',
+        'transporter', 'master', 'kangoo', 'express', 'boxer', 'partner',
+        'expert', 'berlingo', 'jumper', 'jumpy', 'movano', 'vivaro', 'combo',
+        'proace', 'townstar', 'interstar', 'primastar', 'nv200', 'nv300', 'nv400',
+        'hilux', 'ranger', 'l200', 'd-max', 'amarok', 'navara', 'fullback',
+        'musso', 'porter', 'cabstar', 'canter'
+      ];
+
+      const VAN_KEYWORDS = [
+        'l1h1', 'l1h2', 'l2h1', 'l2h2', 'l3h2', 'l3h3', 'l4h2', 'l4h3',
+        'furgone', 'van', 'cassone', 'ribaltabile', 'centinato', 'isotermico',
+        'frigo', 'coibentato', 'n1', '35q', '33q', '30q', '28q', 'pm-tm',
+        'doppia cabina', 'chassis', 'autotelaio', 'pick-up', 'pickup', 'fg.', 'cabinato', 'allestit'
+      ];
+
+      function detectCategory(brand, model, version, rawSegment = '', rawSegDesc = '') {
+        const b = (brand || '').toLowerCase();
+        const m = (model || '').toLowerCase();
+        const v = (version || '').toLowerCase();
+        const seg = (rawSegment || '').toLowerCase();
+        const segDesc = (rawSegDesc || '').toLowerCase();
+
+        // Explicit Ayvens commercial flags
+        if (seg.startsWith('utility') || seg === 'n1' || seg.includes('pick-up') || segDesc.startsWith('van')) {
+          return 'Furgone';
+        }
+
+        // Passenger MPV versions derived from vans
+        if (
+          (m.includes('tourneo') && !v.includes('van') && !v.includes('n1')) ||
+          m.includes('multivan') || m.includes('california') ||
+          m.includes('klasse v') || m.includes('classe t') || m.includes('eqv') || m.includes('eqt') ||
+          (m.includes('rifter') && !v.includes('van') && !v.includes('n1')) ||
+          m.includes('proace verso') || m.includes('traveller') || m.includes('spacetourer')
+        ) {
+          return 'Auto';
+        }
+
+        for (const vm of VAN_MODELS) {
+          if (m.includes(vm)) return 'Furgone';
+        }
+
+        const full = `${m} ${v}`;
+        for (const kw of VAN_KEYWORDS) {
+          if (full.includes(kw)) return 'Furgone';
+        }
+
+        if (b === 'iveco' || b === 'piaggio') return 'Furgone';
+
+        return 'Auto';
+      }
+
+      function normalizeFuel(brand, model, version, rawFuel = '', rawFuelCode = '') {
+        const code = (rawFuelCode || '').toLowerCase().trim();
+        const fuel = (rawFuel || '').toLowerCase().trim();
+        const text = `${brand} ${model} ${version}`.toLowerCase();
+
+        // 1. Ayvens structured fuel codes
+        if (code) {
+          if (code === 'petrol mild hybrid') return 'Ibrido Mild (Benzina)';
+          if (code === 'diesel mild hybrid') return 'Ibrido Mild (Diesel)';
+          if (code === 'petrol full hybrid' || code.includes('full hybrid')) return 'Ibrido Full';
+          if (code.includes('plug-in') || code.includes('plugin')) return 'Ibrido Plug-in';
+          if (code.includes('electric')) return 'Elettrico';
+          if (code === 'lpg' || code === 'cng') return 'GPL/Metano';
+          if (code === 'diesel') return 'Diesel';
+          if (code === 'petrol') return 'Benzina';
+        }
+
+        // 2. Plug-in Hybrid
+        if (
+          fuel.includes('plug-in') || fuel.includes('plugin') ||
+          /\b(phev|plug-in|plugin|4xe|tfsi\s?e|e-hybrid|ehybrid|hybrid4|300\s?de|350\s?de|300\s?e|250\s?e|330e|320e|225e|x1\s?25e|x1\s?30e|25e|30e|reev)\b/i.test(text)
+        ) {
+          return 'Ibrido Plug-in';
+        }
+
+        // 3. Full Electric
+        if (
+          fuel.includes('elettric') ||
+          /\b(bev|electric|elettrica|elettrico|e-208|e-2008|e-308|e-3008|e-c4|e-c3|e-berlingo|e-rifter|e-doblo|e-scudo|e-ducato|e-transit|e-vivaro|e-expert|e-jumpy|e-boxer|id\.3|id\.4|id\.5|id\.7|id\.buzz|model\s?3|model\s?y|atto\s?3|dolphin|seal|spring|leaf|ariya|mach-e|eqa|eqb|eqc|eqe|eqs|eqv|ix1|ix2|ix3|ix|i4|i5|i7|e-tron|born|tavascan|elroq|enyaq|ex30|ex40|ec40|avenger\s?156|600e|500e|topolino|inst[ae]r|ioniq\s?5|ioniq\s?6|kona\s?ev|niro\s?ev|ev3|ev6|ev9|bz4x|solterra|rz\s?450e|t03)\b/i.test(text) ||
+          (/\b\d{2,3}\s?kwh\b/i.test(text) && !text.includes('hybrid') && !text.includes('reev'))
+        ) {
+          return 'Elettrico';
+        }
+
+        // 4. Full Hybrid
+        if (
+          fuel.includes('full hybrid') ||
+          /\b(full\s?hybrid|hev|e-tech|e-power|e:hev|e-dcs6|edcs6|edct6|e-dct6|hybrid\s?110|hybrid\s?136|hybrid\s?145)\b/i.test(text) ||
+          (/\b(toyota|lexus)\b/i.test(text) && /\bhybrid\b/i.test(text))
+        ) {
+          return 'Ibrido Full';
+        }
+
+        // 5. Mild Hybrid (Benzina vs Diesel)
+        if (
+          fuel.includes('ibrid') || fuel.includes('hybrid') ||
+          /\b(mhev|hybrid|hyb|mh48v|mild|e-tsi|etsi|ecoboost\s?hybrid|48v)\b/i.test(text)
+        ) {
+          if (/\b(diesel|tdi|bluehdi|hdi|dci|crdi|mjt|multijet|ecoblue|cdti|\d{3}d)\b/i.test(text)) {
+            return 'Ibrido Mild (Diesel)';
+          }
+          return 'Ibrido Mild (Benzina)';
+        }
+
+        // 6. GPL / Metano
+        if (fuel.includes('gpl') || fuel.includes('metano') || /\b(gpl|lpg|eco-g|bifuel|bi-fuel|metano|tgi|cng|g-tec)\b/i.test(text)) {
+          return 'GPL/Metano';
+        }
+
+        // 7. Diesel
+        if (
+          fuel.includes('diesel') ||
+          /\b(diesel|tdi|bluehdi|hdi|dci|crdi|multijet|mjt|ecoblue|cdti|skyactiv-d|ddis|jtd|jtdm|114d|116d|118d|120d|218d|220d|318d|320d|520d|16d|18d|20d|25d|30d|d150|d163|d200|d250|d300|200\s?d|220\s?d|300\s?d|350\s?d)\b/i.test(text) ||
+          /\b\d\.\d\s?d\b/i.test(text)
+        ) {
+          return 'Diesel';
+        }
+
+        return 'Benzina';
+      }
+
+      function normalizeTransmission(version, rawTransmission = '', fuel = '') {
+        const tr = (rawTransmission || '').toLowerCase().trim();
+        if (tr.startsWith('aut')) return 'Automatico';
+        if (tr.startsWith('man')) return 'Manuale';
+        if (fuel === 'Elettrico') return 'Automatico';
+
+        const v = (version || '').toLowerCase();
+        if (
+          /\b(eat6|eat8|dct|dsg|s\s?tronic|s-tronic|tiptr|tiptronic|aut|aut\.|auto|automatico|automatica|edc|cvt|e-cvt|ecvt|e-dcs|edcs|e-dct|edct|tct|at|at6|at8|at9|powershift|steptronic|9g-tronic|7g-dct|8g-dct|multitronic|geartronic|xtronic|lineartronic|bev|electric|elettrica|elettrico)\b/i.test(v)
+        ) {
+          return 'Automatico';
+        }
+        return 'Manuale';
+      }
+
+      function normalizeSegment(category, brand, model, version, rawSegment = '', rawSegDesc = '') {
+        const b = (brand || '').toLowerCase().trim();
+        const m = (model || '').toLowerCase().trim();
+        const v = (version || '').toLowerCase().trim();
+        const seg = (rawSegment || '').toLowerCase().trim();
+        const desc = (rawSegDesc || '').toLowerCase().trim();
+
+        // Commercial Vehicles
+        if (category === 'Furgone') {
+          if (/\b(hilux|ranger|l200|d-max|amarok|navara|fullback|musso|pick-up|pickup|allestit|cassone|ribaltabile|cabinato)\b/i.test(`${m} ${v} ${seg}`)) {
+            return 'Pick-Up / Allestiti';
+          }
+          if (
+            seg.includes('utility c') || desc.includes('large') ||
+            /\b(ducato|transit(?!\s?connect|\s?courier|\s?custom)|sprinter|master|boxer|jumper|movano|crafter|daily|interstar|l3h2|l3h3|l4h2|35q|33q)\b/i.test(`${m} ${v}`)
+          ) {
+            return 'Furgoni Grandi (Van Large)';
+          }
+          if (
+            seg.includes('utility b') || desc.includes('medium') ||
+            /\b(trafic|scudo|vivaro|expert|jumpy|talento|transporter|vito|transit\s?custom|tourneo\s?custom|proace(?!\s?city)|primastar|nv300)\b/i.test(m)
+          ) {
+            return 'Furgoni Medi (Van Medium)';
+          }
+          return 'Furgoni Compatti (Van Small)';
+        }
+
+        // Ayvens structured segment mapping
+        if (seg) {
+          if (seg === 'a' || desc.includes('mini')) return 'Citycar (Seg. A)';
+          if (seg === 'b') return 'Utilitarie (Seg. B)';
+          if (seg === 'c' || seg === 'd') return 'Berline & SW (Seg. C/D)';
+          if (seg === 'e' || seg === 'f') return 'Lusso / Sportive';
+          if (seg.includes('b-suv') || seg.includes('suv b') || desc.includes('suv small')) return 'B-SUV / Crossover';
+          if (seg.includes('c-suv') || seg.includes('suv c') || desc.includes('suv compact')) return 'C-SUV';
+          if (seg.includes('d-suv') || seg.includes('suv d') || seg.includes('suv e') || seg.includes('suv f') || desc.includes('suv medium') || desc.includes('suv large')) return 'D-SUV / E-SUV';
+        }
+
+        // Luxury / Sports brands & models
+        if (['porsche', 'maserati', 'ferrari', 'lamborghini', 'aston martin', 'jaguar', 'lotus'].includes(b) ||
+            /\b(gran\s?turismo|granturismo|ghibli|quattroporte|911|taycan|panamera|serie\s?5|serie\s?7|serie\s?8|classe\s?e|classe\s?s|a6|a7|a8|e-tron\s?gt|giulia\s?quadrifoglio)\b/i.test(m)) {
+          return 'Lusso / Sportive';
+        }
+
+        if (/\b(panda|pandina|grande\s?panda|500(?!x|l)|topolino|aygo|picanto|i10|ignis|twingo|up!|citigo|mii|spacestar|space\s?star|spring|t03|fortwo|forfour)\b/i.test(m)) {
+          return 'Citycar (Seg. A)';
+        }
+        if (/\b(2008|captur|t-cross|t-roc|taigo|yaris\s?cross|juke|avenger|renegade|puma|mokka|crossland|kona|bayon|stonic|arona|kamiq|500x|600|junior|lbx|vitara|s-cross|duster|sandero\s?stepway|zs|c3\s?aircross|frontera|ex30|q2)\b/i.test(m)) {
+          return 'B-SUV / Crossover';
+        }
+        if (/\b(208|clio|corsa|polo|yaris|ypsilon|c3(?!\s?aircross)|sandero|fiesta|ibiza|fabia|micra|i20|rio|mazda2|mazda\s?2|swift|zoe|cooper|mini|a1|dolphin)\b/i.test(m)) {
+          return 'Utilitarie (Seg. B)';
+        }
+        if (/\b(3008|sportage|tucson|qashqai|x1|x2|tonale|q3|tiguan|austral|arkana|symbioz|kuga|cx-5|cx-30|compass|c5\s?aircross|grandland|karoq|ateca|formentor|niro|chr|c-hr|corolla\s?cross|zr-v|zrv|ux|gla|glb|eqa|eqb|ix1|ix2|countryman|hs|ehs|atto\s?3|id\.3|id\.4|elroq|enyaq|korando|e-pace)\b/i.test(m)) {
+          return 'C-SUV';
+        }
+        if (/\b(x3|x4|x5|x6|x7|glc|gle|gls|q5|q7|q8|stelvio|kodiaq|rav4|rav\s?4|cr-v|crv|grecale|nx|rx|xc60|xc90|ex40|ec40|5008|tarraco|santa\s?fe|sorento|edge|macan|cayenne|f-pace|evoque|discovery|velar|range\s?rover|defender|model\s?y|q4|id\.5|seal\s?u|ds\s?7|c10|touareg|levante)\b/i.test(m)) {
+          return 'D-SUV / E-SUV';
+        }
+
+        return 'Berline & SW (Seg. C/D)';
+      }
+
+      function formatItalianDate(val) {
+        if (val === undefined || val === null || val === '') return '';
+        if (typeof val === 'number') {
+          return excelSerialToItalianDate(val);
+        }
+        const s = String(val).trim();
+        if (!s || s === '0000-00-00') return '';
+        const isoMatch = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+        if (isoMatch) return `${isoMatch[3]}/${isoMatch[2]}/${isoMatch[1]}`;
+        const itMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+        if (itMatch) {
+          const year = itMatch[3].length === 2 ? `20${itMatch[3]}` : itMatch[3];
+          return `${itMatch[1].padStart(2, '0')}/${itMatch[2].padStart(2, '0')}/${year}`;
+        }
+        if (/^\d{5}$/.test(s)) {
+          return excelSerialToItalianDate(parseInt(s, 10));
+        }
+        return s;
+      }
+
+      function parseWeeksFromDelivery(status, deliveryWeeks, deliveryDate, orderCondition = '') {
+        if (typeof deliveryWeeks === 'number' && !isNaN(deliveryWeeks)) {
+          return deliveryWeeks;
+        }
+        const cond = (orderCondition || '').toLowerCase();
+        if (cond.includes('take away') || cond.includes('su piazzale')) return 1;
+
+        if (deliveryDate) {
+          const m = String(deliveryDate).match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+          if (m) {
+            const ts = new Date(`${m[3]}-${m[2]}-${m[1]}`).getTime();
+            if (!isNaN(ts)) {
+              const weeks = Math.max(0, Math.round((ts - Date.now()) / (1000 * 3600 * 24 * 7)));
+              return weeks;
+            }
+          }
+        }
+        return status === 'Disponibile' ? 2 : 8;
+      }
+
+      // --- 5A. ARVAL ROW NORMALIZER ---
+      function normalizeArvalRow(row, fileName) {
+        const refId = String(row['Rif. Univoco'] || row['Rif.Univoco'] || '').trim();
+        const rawTipologia = String(row['Tipologia'] || '').trim();
+        const ubicazione = String(row['Ubicazione'] || '').trim();
+        const brand = String(row['Marca'] || 'N/D').trim().toUpperCase();
+        const rawModello = String(row['Modello'] || '').trim();
+        const rawVersione = String(row['Versione'] || '').trim();
+        const colore = String(row['Colore'] || '').trim();
+        const gruppo = String(row['Gruppo'] || '').trim();
+        const rawStato = String(row['Stato'] || '').trim();
+        const dataDisp = formatItalianDate(row['Data messa a disposizione']);
+        const rawDealer = String(row['Dealer'] || '').trim();
+        const scadenzaOrdini = formatItalianDate(row['Scadenza ordini']);
+        const dataImm = formatItalianDate(row['Data Immatricolazione']);
+
+        // Split "3008 § BlueHDI 130 EAT8 S&S Allure § STELL PRO 16.1(2022) § SME"
+        let cleanModel = rawModello;
+        let fallbackVersion = '';
+        let extraPromo = '';
+        if (rawModello.includes('§')) {
+          const parts = rawModello.split('§').map(p => p.trim()).filter(Boolean);
+          cleanModel = parts[0] || rawModello;
+          if (parts[1]) fallbackVersion = parts[1];
+          if (parts.length > 2) extraPromo = parts.slice(2).join(' • ');
+        }
+        cleanModel = cleanModel.toUpperCase();
+        const version = rawVersione || fallbackVersion || rawModello;
+
+        const dealer = rawDealer.replace(/^[A-Za-z0-9]+\s*&&\s*/, '').trim();
+        const status = rawStato.toLowerCase().includes('opzion') ? 'Opzionata' : 'Disponibile';
+        const category = detectCategory(brand, cleanModel, version);
+        const fuel = normalizeFuel(brand, cleanModel, version);
+        const transmission = normalizeTransmission(version, '', fuel);
+        const segment = normalizeSegment(category, brand, cleanModel, version);
+
+        const kwMatch = version.match(/\b(\d{2,3})\s?kw\b/i);
+        const cvMatch = version.match(/\b(\d{2,3})\s?cv\b/i);
+        let neopatentati = false;
+        if (kwMatch && parseInt(kwMatch[1], 10) <= 105) neopatentati = true;
+        else if (cvMatch && parseInt(cvMatch[1], 10) <= 142 && (segment.includes('Seg. A') || segment.includes('Seg. B'))) neopatentati = true;
+
+        const estWeeks = parseWeeksFromDelivery(status, null, dataDisp, '');
+        const campaign = [rawTipologia, extraPromo].filter(Boolean).join(' • ');
+
+        return {
+          uid: `ARVAL_${refId || Math.random().toString(36).slice(2)}`,
+          provider: 'Arval',
+          sourceFile: fileName,
+          refId: refId || 'N/D',
+          secondaryCode: gruppo ? `Gruppo ${gruppo}` : '',
+          status,
+          rawStatus: rawStato || 'Libera',
+          category,
+          segment,
+          brand,
+          model: cleanModel || 'N/D',
+          version,
+          fuel,
+          transmission,
+          color: colore || 'Non specificato',
+          plate: '',
+          chassis: '',
+          registrationDate: dataImm,
+          isRegistered: Boolean(dataImm),
+          registrationLabel: dataImm ? `Immatricolata (${dataImm})` : 'Da immatricolare',
+          location: ubicazione || 'N/D',
+          locationAddress: dealer ? `Dealer: ${dealer}` : '',
+          deliveryWeeks: estWeeks,
+          deliveryLabel: dataDisp ? `MAD: ${dataDisp}` : 'Pronta consegna',
+          orderCondition: scadenzaOrdini ? `Scadenza ordini: ${scadenzaOrdini}` : '',
+          campaign,
+          listPrice: null,
+          co2: null,
+          neopatentati,
+          optionals: ''
+        };
+      }
+
+      // --- 5B. AYVENS ROW NORMALIZER ---
+      function normalizeAyvensRow(row, fileName) {
+        const vehicleId = String(row['vehicleid'] || '').trim();
+        const stockType = String(row['stocktype'] || '').trim();
+        const showcase = String(row['showcase'] || '').trim();
+        const plate = String(row['licenseplate'] || '').trim();
+        const chassis = String(row['chassisnumber'] || '').trim();
+        const regDate = formatItalianDate(row['registrationdate']);
+        const brand = String(row['makename'] || 'N/D').trim().toUpperCase();
+        const model = String(row['modelname'] || 'N/D').trim().toUpperCase();
+        let description = String(row['description'] || '').trim();
+
+        const prefixRegex = new RegExp(`^${escapeRegExp(brand)}\\s+${escapeRegExp(model)}\\s*`, 'i');
+        description = description.replace(prefixRegex, '').trim() || description;
+
+        const rawSeg = String(row['segmento_mercato'] || row['segment'] || '').trim();
+        const rawSegDesc = String(row['segment_description'] || '').trim();
+        const co2Raw = parseFloat(String(row['wltp_co2emission'] || '').replace(',', '.'));
+        const rawFuel = String(row['alimentazione'] || row['fuel'] || '').trim();
+        const rawFuelCode = String(row['alimentazione_fuel_code'] || '').trim();
+        const rawTrans = String(row['transmission'] || '').trim();
+        const extColor = String(row['external_color'] || '').trim();
+        const optional = String(row['optional'] || '').trim();
+        const location = String(row['location'] || '').trim();
+        const locationAddress = String(row['location_address'] || '').replace(/\s+/g, ' ').trim();
+        const estDelivery = formatItalianDate(row['estimateddeliverydate']);
+        const arrivalDate = formatItalianDate(row['arrivaldate']);
+        const listPriceRaw = parseFloat(String(row['prezzo_listino'] || '').replace(',', '.'));
+        const opt1 = String(row['stato_opzione1'] || '').trim().toUpperCase();
+        const opt2 = String(row['stato_opzione2'] || '').trim().toUpperCase();
+        const optExpiry = formatItalianDate(row['datascadenzaopzione']);
+        const neoRaw = String(row['neopatentati'] || '').trim().toUpperCase();
+
+        const isOptioned = opt1 === 'OPZIONATO' || opt2 === 'OPZIONATO' || opt1.includes('OPZION') || opt2.includes('OPZION');
+        const status = isOptioned ? 'Opzionata' : 'Disponibile';
+        const category = detectCategory(brand, model, description, rawSeg, rawSegDesc);
+        const fuel = normalizeFuel(brand, model, description, rawFuel, rawFuelCode);
+        const transmission = normalizeTransmission(description, rawTrans, fuel);
+        const segment = normalizeSegment(category, brand, model, description, rawSeg, rawSegDesc);
+
+        const bestDelivery = estDelivery || arrivalDate;
+        const estWeeks = parseWeeksFromDelivery(status, null, bestDelivery, '');
+        const isRegistered = Boolean(plate || regDate);
+        const registrationLabel = isRegistered
+          ? (plate ? `${plate}${regDate ? ` (${regDate})` : ''}` : `Immatricolata (${regDate})`)
+          : 'Da immatricolare';
+
+        return {
+          uid: `AYVENS_${vehicleId || chassis || Math.random().toString(36).slice(2)}`,
+          provider: 'Ayvens',
+          sourceFile: fileName,
+          refId: vehicleId || 'N/D',
+          secondaryCode: chassis ? `VIN: ${chassis}` : '',
+          status,
+          rawStatus: isOptioned ? [opt1, opt2].filter(Boolean).join(' / ') : 'Disponibile',
+          category,
+          segment,
+          brand,
+          model,
+          version: description,
+          fuel,
+          transmission,
+          color: extColor || 'Non specificato',
+          plate,
+          chassis,
+          registrationDate: regDate,
+          isRegistered,
+          registrationLabel,
+          location: location || 'N/D',
+          locationAddress,
+          deliveryWeeks: estWeeks,
+          deliveryLabel: bestDelivery ? `Arrivo: ${bestDelivery}` : 'In stock',
+          orderCondition: optExpiry ? `Scadenza opzione: ${optExpiry}` : '',
+          campaign: [stockType, showcase].filter(Boolean).join(' • '),
+          listPrice: !isNaN(listPriceRaw) && listPriceRaw > 0 ? listPriceRaw : null,
+          co2: !isNaN(co2Raw) && co2Raw > 0 ? co2Raw : null,
+          neopatentati: neoRaw === 'SI' || neoRaw === 'SÌ' || neoRaw === 'YES',
+          optionals: optional
+        };
+      }
+
+      // --- 5C. LEASYS ROW NORMALIZER ---
+      const LEASYS_TRIMS_REGEX = /\s+(?:icon|sprint|veloce|altitude|business|first\s+edition|pop|ibrida|speciale|lx|ypsilon|longitude|quadrifoglio|city\s+life|dolcevita|gold)$/i;
+
+      function cleanLeasysModel(rawModel) {
+        let m = String(rawModel || '').trim();
+        if (!m) return 'N/D';
+
+        if (/^no\s*4\b/i.test(m)) return 'DS NO 4';
+        if (/^ds\s*7\b/i.test(m)) return 'DS 7';
+        if (/^ds\s*3\b/i.test(m)) return 'DS 3';
+        if (/^ds\s*4\b/i.test(m)) return 'DS 4';
+
+        m = m.replace(/doblò/gi, 'Doblo');
+
+        // Strip trailing generation numbers (' 1', ' 2', ' 3', ' 4', ' 5', ' 6', ' 8') and optional trim names
+        m = m.replace(/\s+[1-8](?:\s+.*)?$/, '');
+        // Also strip known trim suffixes if no digit preceded them
+        m = m.replace(LEASYS_TRIMS_REGEX, '');
+
+        return m.trim().toUpperCase() || 'N/D';
+      }
+
+      function normalizeLeasysRow(row, fileName) {
+        const idVeicolo = String(row['ID_VEICOLO'] || '').trim();
+        const idMaterial = String(row['ID_MATERIAL'] || '').trim();
+        const codCostruttore = String(row['CODICE_COSTRUTTORE'] || '').trim();
+        const rawStatus = String(row['STATUS'] || '').trim().toUpperCase();
+        const brand = String(row['BRAND'] || 'N/D').trim().toUpperCase();
+        const rawModello = String(row['MODELLO'] || '').trim();
+        const versione = String(row['VERSIONE'] || '').trim();
+        const rawColore = String(row['COLORE'] || '').trim();
+        const targa = String(row['TARGA'] || '').trim();
+        const dataImm = formatItalianDate(row['DATA IMMATRICOLAZIONE']);
+        const basket = String(row['BASKET'] || '').trim();
+        const vehicleDest = String(row['VEHICLE_DESTINATION'] || '').trim();
+        const condOrdine = String(row['CONDIZIONE ORDINE'] || '').trim();
+        const rawTempi = row['TEMPI DI CONSEGNA (SETTIMANE)'];
+        const rawPiazzale = String(row['PIAZZALE'] || '').trim();
+
+        let status = 'Disponibile';
+        if (rawStatus === 'IN TRANSITO') {
+          status = 'In Transito';
+        } else if (rawStatus.includes('OPZION') || rawStatus.includes('TRATTATIVA')) {
+          status = 'Opzionata';
+        }
+
+        const model = cleanLeasysModel(rawModello);
+        const color = rawColore.replace(/^SL-\[[^\]]+\]\s*/i, '').trim() || 'Non specificato';
+
+        let location = rawPiazzale.replace(/^-\s*/, '').replace(/^\((.+)\)$/, '$1').trim();
+        if (!location && /^ecoprogram/i.test(basket)) location = basket;
+        if (!location) location = 'Hub Leasys';
+
+        let deliveryWeeks = null;
+        if (typeof rawTempi === 'number' && !isNaN(rawTempi)) {
+          deliveryWeeks = rawTempi;
+        } else if (rawTempi !== undefined && rawTempi !== null) {
+          const m = String(rawTempi).match(/(\d+)/);
+          if (m) deliveryWeeks = parseInt(m[1], 10);
+        }
+
+        const category = detectCategory(brand, model, versione);
+        const fuel = normalizeFuel(brand, model, versione);
+        const transmission = normalizeTransmission(versione, '', fuel);
+        const segment = normalizeSegment(category, brand, model, versione);
+
+        const isRegistered = Boolean(targa || dataImm);
+        const registrationLabel = isRegistered
+          ? (targa ? `${targa}${dataImm ? ` (${dataImm})` : ''}` : `Immatricolata (${dataImm})`)
+          : 'Da immatricolare';
+
+        const deliveryLabel = deliveryWeeks !== null
+          ? `${deliveryWeeks} sett.`
+          : (condOrdine.toLowerCase().includes('take away') ? 'Pronta consegna (Take Away)' : 'Da verificare');
+
+        const campaign = [basket, vehicleDest].filter(Boolean).join(' • ');
+        const secCodes = [idMaterial ? `Mat: ${idMaterial}` : '', codCostruttore ? `Cod: ${codCostruttore}` : ''].filter(Boolean).join(' | ');
+
+        return {
+          uid: `LEASYS_${idVeicolo || Math.random().toString(36).slice(2)}`,
+          provider: 'Leasys',
+          sourceFile: fileName,
+          refId: idVeicolo || 'N/D',
+          secondaryCode: secCodes,
+          status,
+          rawStatus: rawStatus || 'DISPONIBILE',
+          category,
+          segment,
+          brand,
+          model,
+          version: versione || rawModello,
+          fuel,
+          transmission,
+          color,
+          plate: targa,
+          chassis: '',
+          registrationDate: dataImm,
+          isRegistered,
+          registrationLabel,
+          location,
+          locationAddress: condOrdine,
+          deliveryWeeks: parseWeeksFromDelivery(status, deliveryWeeks, '', condOrdine),
+          deliveryLabel,
+          orderCondition: condOrdine,
+          campaign,
+          listPrice: null,
+          co2: null,
+          neopatentati: false,
+          optionals: ''
+        };
+      }
+
+      // =========================================================================
+      // 6. MULTI-FILE UPLOAD HANDLER
+      // =========================================================================
+      async function handleFiles(fileList) {
+        const files = Array.from(fileList || []);
+        if (files.length === 0) return;
+
+        setLoading(true, `Preparazione lettura di ${files.length} file...`);
+        logDiag(`Avvio importazione di ${files.length} file...`);
+
+        // Let browser paint loading modal immediately
+        await new Promise(r => setTimeout(r, 30));
+
+        try {
+          for (const file of files) {
+            const ext = file.name.split('.').pop().toLowerCase();
+            setLoading(true, `Elaborazione "${file.name}" (${Math.round(file.size / 1024)} KB)...`);
+            logDiag(`Lettura "${file.name}" (${Math.round(file.size / 1024)} KB)...`);
+
+            try {
+              if (ext === 'xlsx') {
+                const buffer = await file.arrayBuffer();
+                const sheets = await parseXlsxNative(buffer);
+
+                // Detect Leasys ('estrazione' sheet or ID_VEICOLO + BRAND + MODELLO)
+                let leasysSheet = sheets.find(s => s.name.trim().toLowerCase() === 'estrazione');
+                if (!leasysSheet) {
+                  leasysSheet = sheets.find(s =>
+                    s.headers.some(h => h.toUpperCase() === 'ID_VEICOLO') &&
+                    s.headers.some(h => h.toUpperCase() === 'BRAND')
+                  );
+                }
+
+                if (leasysSheet && leasysSheet.rows.length > 0) {
+                  const normalized = leasysSheet.rows
+                    .filter(r => r['BRAND'] || r['MODELLO'] || r['ID_VEICOLO'])
+                    .map(r => normalizeLeasysRow(r, file.name));
+
+                  state.vehicles = state.vehicles.filter(v => v.provider !== 'Leasys');
+                  state.vehicles.push(...normalized);
+
+                  state.sources = state.sources.filter(s => s.provider !== 'Leasys');
+                  state.sources.push({ provider: 'Leasys', fileName: file.name, count: normalized.length });
+
+                  logDiag(`Leasys importato: ${normalized.length} veicoli dal foglio "${leasysSheet.name}".`);
+                  showToast(`Leasys caricato: ${normalized.length.toLocaleString('it-IT')} veicoli`, 'success');
+                  continue;
+                }
+
+                // Detect Arval (Rif. Univoco + Marca + Modello)
+                const arvalSheet = sheets.find(s =>
+                  s.headers.some(h => h.toLowerCase().includes('rif. univoco') || h.toLowerCase().includes('rif.univoco')) &&
+                  s.headers.some(h => h.toLowerCase() === 'marca')
+                ) || sheets.find(s => s.rows.length > 0);
+
+                if (arvalSheet && arvalSheet.rows.length > 0) {
+                  const normalized = arvalSheet.rows
+                    .filter(r => r['Marca'] || r['Modello'])
+                    .map(r => normalizeArvalRow(r, file.name));
+
+                  state.vehicles = state.vehicles.filter(v => v.provider !== 'Arval');
+                  state.vehicles.push(...normalized);
+
+                  state.sources = state.sources.filter(s => s.provider !== 'Arval');
+                  state.sources.push({ provider: 'Arval', fileName: file.name, count: normalized.length });
+
+                  logDiag(`Arval importato: ${normalized.length} veicoli dal foglio "${arvalSheet.name}".`);
+                  showToast(`Arval caricato: ${normalized.length.toLocaleString('it-IT')} veicoli`, 'success');
+                  continue;
+                }
+
+                throw new Error('Nessuna riga valida trovata nel file Excel.');
+
+              } else if (ext === 'csv') {
+                const text = await file.text();
+                let rows = parseCsvNative(text, ';');
+                if (rows.length === 0 || Object.keys(rows[0]).length <= 2) {
+                  rows = parseCsvNative(text, ',');
+                }
+
+                if (rows.length === 0) {
+                  throw new Error('Il file CSV risulta vuoto o non leggibile.');
+                }
+
+                const keysLower = Object.keys(rows[0]).map(k => k.toLowerCase());
+                if (!keysLower.includes('makename') && !keysLower.includes('vehicleid')) {
+                  throw new Error('Colonne Ayvens (vehicleid, makename, modelname) non trovate nel CSV.');
+                }
+
+                const normalized = rows
+                  .filter(r => r['makename'] || r['modelname'])
+                  .map(r => normalizeAyvensRow(r, file.name));
+
+                state.vehicles = state.vehicles.filter(v => v.provider !== 'Ayvens');
+                state.vehicles.push(...normalized);
+
+                state.sources = state.sources.filter(s => s.provider !== 'Ayvens');
+                state.sources.push({ provider: 'Ayvens', fileName: file.name, count: normalized.length });
+
+                logDiag(`Ayvens importato: ${normalized.length} veicoli dal CSV.`);
+                showToast(`Ayvens caricato: ${normalized.length.toLocaleString('it-IT')} veicoli`, 'success');
+
+              } else {
+                throw new Error(`Estensione .${ext} non supportata. Usa .xlsx o .csv`);
+              }
+            } catch (fileErr) {
+              console.error(fileErr);
+              logDiag(`Errore su "${file.name}": ${fileErr.message}`, true);
+              showToast(`Errore su "${file.name}": ${fileErr.message}`, 'error');
+            }
+          }
+
+          await saveStorage();
+          renderSourcesList();
+          rebuildDynamicFilterOptions();
+          applyFiltersAndRender(true);
+        } finally {
+          setLoading(false);
+        }
+      }
+
+      async function removeProvider(providerName) {
+        state.vehicles = state.vehicles.filter(v => v.provider !== providerName);
+        state.sources = state.sources.filter(s => s.provider !== providerName);
+        state.filters.providers.delete(providerName);
+        syncProviderPills();
+        await saveStorage();
+        renderSourcesList();
+        rebuildDynamicFilterOptions();
+        applyFiltersAndRender(true);
+        logDiag(`Rimosso listino ${providerName}.`);
+        showToast(`Listino ${providerName} rimosso.`, 'info');
+      }
+
+      // =========================================================================
+      // 7. FILTERING, FACETS & SORTING
+      // =========================================================================
+      function getFilteredVehicles(ignoreFacet = null) {
+        const f = state.filters;
+        const terms = f.search.toLowerCase().trim().split(/\s+/).filter(Boolean);
+        const locQuery = f.location.toLowerCase().trim();
+        const pMin = f.priceMin !== '' ? parseFloat(f.priceMin) : null;
+        const pMax = f.priceMax !== '' ? parseFloat(f.priceMax) : null;
+
+        return state.vehicles.filter(v => {
+          if (ignoreFacet !== 'category' && f.category !== 'ALL' && v.category !== f.category) return false;
+
+          if (ignoreFacet !== 'status' && f.status !== 'ALL') {
+            if (f.status === 'DISP_TRANSITO') {
+              if (v.status !== 'Disponibile' && v.status !== 'In Transito') return false;
+            } else if (v.status !== f.status) {
+              return false;
+            }
+          }
+
+          if (ignoreFacet !== 'provider' && f.providers.size > 0 && !f.providers.has(v.provider)) return false;
+          if (ignoreFacet !== 'fuel' && f.fuels.size > 0 && !f.fuels.has(v.fuel)) return false;
+          if (ignoreFacet !== 'segment' && f.segments.size > 0 && !f.segments.has(v.segment)) return false;
+          if (ignoreFacet !== 'brand' && f.brands.size > 0 && !f.brands.has(v.brand)) return false;
+          if (ignoreFacet !== 'model' && f.models.size > 0 && !f.models.has(v.model)) return false;
+          if (ignoreFacet !== 'transmission' && f.transmission !== 'ALL' && v.transmission !== f.transmission) return false;
+
+          if (f.plateStatus === 'TARGATA' && !v.isRegistered) return false;
+          if (f.plateStatus === 'DA_IMMATRICOLARE' && v.isRegistered) return false;
+
+          if (f.deliveryTime !== 'ALL') {
+            const w = v.deliveryWeeks ?? 99;
+            if (f.deliveryTime === 'ENTRO_4' && w > 4) return false;
+            if (f.deliveryTime === 'ENTRO_8' && w > 8) return false;
+            if (f.deliveryTime === 'ENTRO_12' && w > 12) return false;
+            if (f.deliveryTime === 'OLTRE_12' && w <= 12) return false;
+          }
+
+          if (f.neopatentati && !v.neopatentati) return false;
+          if (f.campaign !== 'ALL' && v.campaign !== f.campaign) return false;
+
+          if (locQuery) {
+            const locBlob = `${v.location} ${v.locationAddress}`.toLowerCase();
+            if (!locBlob.includes(locQuery)) return false;
+          }
+
+          if (pMin !== null && (v.listPrice === null || v.listPrice < pMin)) return false;
+          if (pMax !== null && (v.listPrice === null || v.listPrice > pMax)) return false;
+
+          if (terms.length > 0) {
+            const hay = `${v.provider} ${v.brand} ${v.model} ${v.version} ${v.color} ${v.plate} ${v.chassis} ${v.refId} ${v.secondaryCode} ${v.location} ${v.locationAddress} ${v.campaign} ${v.segment} ${v.optionals}`.toLowerCase();
+            for (const t of terms) {
+              if (!hay.includes(t)) return false;
+            }
+          }
+
+          return true;
+        });
+      }
+
+      function sortVehicles(list) {
+        const mode = state.filters.sort;
+        const copy = [...list];
+        const statusRank = { 'Disponibile': 1, 'In Transito': 2, 'Opzionata': 3 };
+
+        copy.sort((a, b) => {
+          switch (mode) {
+            case 'brand_desc':
+              return `${b.brand} ${b.model}`.localeCompare(`${a.brand} ${a.model}`, 'it');
+            case 'status_asc': {
+              const ra = statusRank[a.status] || 9;
+              const rb = statusRank[b.status] || 9;
+              if (ra !== rb) return ra - rb;
+              return `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`, 'it');
+            }
+            case 'provider_asc':
+              return a.provider.localeCompare(b.provider, 'it') || `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`, 'it');
+            case 'segment_asc':
+              return a.segment.localeCompare(b.segment, 'it');
+            case 'fuel_asc':
+              return a.fuel.localeCompare(b.fuel, 'it');
+            case 'delivery_asc':
+              return (a.deliveryWeeks ?? 99) - (b.deliveryWeeks ?? 99);
+            case 'price_asc':
+              return (a.listPrice ?? Number.MAX_SAFE_INTEGER) - (b.listPrice ?? Number.MAX_SAFE_INTEGER);
+            case 'price_desc':
+              return (b.listPrice ?? -1) - (a.listPrice ?? -1);
+            case 'brand_asc':
+            default:
+              return `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`, 'it');
+          }
+        });
+        return copy;
+      }
+
+      function applyFiltersAndRender(resetPage = true) {
+        if (resetPage) state.page = 1;
+        const matched = getFilteredVehicles();
+        state.filtered = sortVehicles(matched);
+
+        updateKPIs(matched);
+        updateFacets();
+        updateActiveChips();
+        renderTable();
+      }
+
+      // =========================================================================
+      // 8. UI RENDERING
+      // =========================================================================
+      function renderSourcesList() {
+        const grid = document.getElementById('provider-cards-grid');
+        const clearBtn = document.getElementById('btn-clear-all');
+        document.getElementById('total-db-badge').textContent = `${state.vehicles.length.toLocaleString('it-IT')} veicoli`;
+
+        if (state.sources.length === 0) {
+          clearBtn.classList.add('hidden');
+        } else {
+          clearBtn.classList.remove('hidden');
+        }
+
+        const providersMeta = [
+          {
+            name: 'Arval',
+            format: 'Excel (.xlsx)',
+            badgeCls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+            activeBorder: 'border-emerald-500/40'
+          },
+          {
+            name: 'Ayvens',
+            format: 'CSV (.csv)',
+            badgeCls: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30',
+            activeBorder: 'border-cyan-500/40'
+          },
+          {
+            name: 'Leasys',
+            format: 'Excel (.xlsx — estrazione)',
+            badgeCls: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+            activeBorder: 'border-rose-500/40'
+          }
+        ];
+
+        grid.innerHTML = providersMeta.map(meta => {
+          const src = state.sources.find(s => s.provider === meta.name);
+          const count = src ? src.count : 0;
+
+          if (!src) {
+            return `
+              <div class="bg-slate-800/60 border border-slate-700/80 rounded-xl p-3 flex items-center justify-between gap-2">
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${meta.badgeCls}">${meta.name}</span>
+                    <span class="text-[11px] text-slate-400">${meta.format}</span>
+                  </div>
+                  <div class="text-xs text-slate-400 italic mt-1.5">Non caricato</div>
+                </div>
+                <span class="text-sm font-extrabold text-slate-500 shrink-0">0</span>
+              </div>
+            `;
+          }
+
+          return `
+            <div class="bg-slate-950/80 border ${meta.activeBorder} rounded-xl p-3 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold border ${meta.badgeCls}">${meta.name}</span>
+                  <span class="text-xs font-extrabold text-white">${count.toLocaleString('it-IT')} veicoli</span>
+                </div>
+                <div class="text-[11px] text-slate-300 truncate mt-1.5" title="${escapeHtml(src.fileName)}">📄 ${escapeHtml(src.fileName)}</div>
+              </div>
+              <button type="button" data-remove-prov="${meta.name}" title="Svuota ${meta.name}" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-rose-600 text-slate-300 hover:text-white flex items-center justify-center font-bold transition cursor-pointer shrink-0">
+                ×
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        grid.querySelectorAll('[data-remove-prov]').forEach(btn => {
+          btn.addEventListener('click', () => removeProvider(btn.getAttribute('data-remove-prov')));
+        });
+      }
+
+      function rebuildDynamicFilterOptions() {
+        const campaignSel = document.getElementById('filter-campaign');
+        const campaigns = [...new Set(state.vehicles.map(v => v.campaign).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'it'));
+        campaignSel.innerHTML = `<option value="ALL">Tutte le campagne (${campaigns.length})</option>` +
+          campaigns.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        campaignSel.value = state.filters.campaign;
+      }
+
+      function updateFacets() {
+        // Fuel counts
+        const fuelBase = getFilteredVehicles('fuel');
+        const fuelCounts = {};
+        FUEL_ORDER.forEach(f => fuelCounts[f] = 0);
+        fuelBase.forEach(v => { fuelCounts[v.fuel] = (fuelCounts[v.fuel] || 0) + 1; });
+
+        document.getElementById('filter-fuel-list').innerHTML = FUEL_ORDER.map(fuel => {
+          const c = fuelCounts[fuel] || 0;
+          const checked = state.filters.fuels.has(fuel) ? 'checked' : '';
+          return `
+            <label class="flex items-center justify-between py-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer select-none ${c === 0 && !checked ? 'opacity-45' : ''}">
+              <span class="flex items-center gap-2 text-xs font-medium text-slate-700">
+                <input type="checkbox" data-facet="fuel" value="${escapeHtml(fuel)}" ${checked} class="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500" />
+                <span>${escapeHtml(fuel)}</span>
+              </span>
+              <span class="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600">${c.toLocaleString('it-IT')}</span>
+            </label>
+          `;
+        }).join('');
+
+        // Segment counts
+        const segBase = getFilteredVehicles('segment');
+        const segCounts = {};
+        segBase.forEach(v => { segCounts[v.segment] = (segCounts[v.segment] || 0) + 1; });
+        const allSegments = [...new Set([...SEGMENT_ORDER, ...Object.keys(segCounts)])];
+
+        document.getElementById('filter-segment-list').innerHTML = allSegments.map(seg => {
+          const c = segCounts[seg] || 0;
+          const checked = state.filters.segments.has(seg) ? 'checked' : '';
+          if (c === 0 && !checked) return '';
+          return `
+            <label class="flex items-center justify-between py-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer select-none">
+              <span class="flex items-center gap-2 text-xs font-medium text-slate-700 truncate pr-2">
+                <input type="checkbox" data-facet="segment" value="${escapeHtml(seg)}" ${checked} class="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500 shrink-0" />
+                <span class="truncate" title="${escapeHtml(seg)}">${escapeHtml(seg)}</span>
+              </span>
+              <span class="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 shrink-0">${c.toLocaleString('it-IT')}</span>
+            </label>
+          `;
+        }).join('') || `<div class="text-xs text-slate-400 italic px-2">Nessun segmento</div>`;
+
+        // Brand counts
+        const brandBase = getFilteredVehicles('brand');
+        const brandCounts = {};
+        brandBase.forEach(v => { brandCounts[v.brand] = (brandCounts[v.brand] || 0) + 1; });
+        const bQuery = document.getElementById('brand-search-input').value.toLowerCase().trim();
+        const brands = Object.keys(brandCounts)
+          .filter(b => !bQuery || b.toLowerCase().includes(bQuery))
+          .sort((a, b) => a.localeCompare(b, 'it'));
+
+        const bHint = document.getElementById('brand-selected-hint');
+        if (state.filters.brands.size > 0) {
+          bHint.textContent = `${state.filters.brands.size} sel.`;
+          bHint.classList.remove('hidden');
+        } else {
+          bHint.classList.add('hidden');
+        }
+
+        document.getElementById('filter-brand-list').innerHTML = brands.map(b => {
+          const c = brandCounts[b] || 0;
+          const checked = state.filters.brands.has(b) ? 'checked' : '';
+          return `
+            <label class="flex items-center justify-between py-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer select-none">
+              <span class="flex items-center gap-2 text-xs font-medium text-slate-700 truncate pr-2">
+                <input type="checkbox" data-facet="brand" value="${escapeHtml(b)}" ${checked} class="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500 shrink-0" />
+                <span class="truncate">${escapeHtml(b)}</span>
+              </span>
+              <span class="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 shrink-0">${c.toLocaleString('it-IT')}</span>
+            </label>
+          `;
+        }).join('') || `<div class="text-xs text-slate-400 italic px-2">Nessuna marca</div>`;
+
+        // Model counts (dynamic on selected brands)
+        const modelBase = getFilteredVehicles('model');
+        const modelCounts = {};
+        modelBase.forEach(v => { modelCounts[v.model] = (modelCounts[v.model] || 0) + 1; });
+        const mQuery = document.getElementById('model-search-input').value.toLowerCase().trim();
+        const models = Object.keys(modelCounts)
+          .filter(m => !mQuery || m.toLowerCase().includes(mQuery))
+          .sort((a, b) => a.localeCompare(b, 'it'));
+
+        const mHint = document.getElementById('model-selected-hint');
+        if (state.filters.models.size > 0) {
+          mHint.textContent = `${state.filters.models.size} sel.`;
+          mHint.classList.remove('hidden');
+        } else {
+          mHint.classList.add('hidden');
+        }
+
+        document.getElementById('filter-model-list').innerHTML = models.map(m => {
+          const c = modelCounts[m] || 0;
+          const checked = state.filters.models.has(m) ? 'checked' : '';
+          return `
+            <label class="flex items-center justify-between py-1 px-2 rounded-lg hover:bg-slate-50 cursor-pointer select-none">
+              <span class="flex items-center gap-2 text-xs font-medium text-slate-700 truncate pr-2">
+                <input type="checkbox" data-facet="model" value="${escapeHtml(m)}" ${checked} class="w-3.5 h-3.5 rounded text-blue-600 focus:ring-blue-500 shrink-0" />
+                <span class="truncate" title="${escapeHtml(m)}">${escapeHtml(m)}</span>
+              </span>
+              <span class="text-[11px] font-semibold px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 shrink-0">${c.toLocaleString('it-IT')}</span>
+            </label>
+          `;
+        }).join('') || `<div class="text-xs text-slate-400 italic px-2">Nessun modello</div>`;
+      }
+
+      function updateKPIs(matched) {
+        document.getElementById('kpi-total').textContent = matched.length.toLocaleString('it-IT');
+        document.getElementById('kpi-available').textContent = matched.filter(v => v.status === 'Disponibile').length.toLocaleString('it-IT');
+        document.getElementById('kpi-transit').textContent = matched.filter(v => v.status === 'In Transito').length.toLocaleString('it-IT');
+        document.getElementById('kpi-optioned').textContent = matched.filter(v => v.status === 'Opzionata').length.toLocaleString('it-IT');
+        document.getElementById('kpi-auto').textContent = matched.filter(v => v.category === 'Auto').length.toLocaleString('it-IT');
+        document.getElementById('kpi-van').textContent = matched.filter(v => v.category === 'Furgone').length.toLocaleString('it-IT');
+
+        document.getElementById('kpi-arval').textContent = matched.filter(v => v.provider === 'Arval').length.toLocaleString('it-IT');
+        document.getElementById('kpi-ayvens').textContent = matched.filter(v => v.provider === 'Ayvens').length.toLocaleString('it-IT');
+        document.getElementById('kpi-leasys').textContent = matched.filter(v => v.provider === 'Leasys').length.toLocaleString('it-IT');
+
+        document.getElementById('btn-export-csv').disabled = matched.length === 0;
+      }
+
+      function updateActiveChips() {
+        const f = state.filters;
+        const chips = [];
+
+        if (f.category !== 'ALL') chips.push({ key: 'category', label: `Categoria: ${f.category}` });
+        if (f.status !== 'ALL') chips.push({ key: 'status', label: `Stato: ${f.status === 'DISP_TRANSITO' ? 'Disp. + Transito' : f.status}` });
+        f.providers.forEach(val => chips.push({ key: 'provider', val, label: `Provider: ${val}` }));
+        f.fuels.forEach(val => chips.push({ key: 'fuel', val, label: val }));
+        f.segments.forEach(val => chips.push({ key: 'segment', val, label: val }));
+        f.brands.forEach(val => chips.push({ key: 'brand', val, label: `Marca: ${val}` }));
+        f.models.forEach(val => chips.push({ key: 'model', val, label: `Modello: ${val}` }));
+        if (f.transmission !== 'ALL') chips.push({ key: 'transmission', label: `Cambio: ${f.transmission}` });
+        if (f.plateStatus !== 'ALL') chips.push({ key: 'plateStatus', label: f.plateStatus === 'TARGATA' ? 'Targate' : 'Da Immatricolare' });
+        if (f.deliveryTime !== 'ALL') chips.push({ key: 'deliveryTime', label: `Consegna: ${f.deliveryTime}` });
+        if (f.neopatentati) chips.push({ key: 'neopatentati', label: 'Neopatentati' });
+        if (f.campaign !== 'ALL') chips.push({ key: 'campaign', label: `Campagna: ${f.campaign}` });
+        if (f.location.trim()) chips.push({ key: 'location', label: `Zona: ${f.location.trim()}` });
+        if (f.priceMin !== '') chips.push({ key: 'priceMin', label: `Min €${f.priceMin}` });
+        if (f.priceMax !== '') chips.push({ key: 'priceMax', label: `Max €${f.priceMax}` });
+        if (f.search.trim()) chips.push({ key: 'search', label: `"${f.search.trim()}"` });
+
+        const badge = document.getElementById('active-filters-count');
+        const mBadge = document.getElementById('mobile-filter-badge');
+        if (chips.length > 0) {
+          badge.textContent = chips.length;
+          badge.classList.remove('hidden');
+          mBadge.textContent = chips.length;
+          mBadge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+          mBadge.classList.add('hidden');
+        }
+
+        const bar = document.getElementById('active-chips-bar');
+        if (chips.length === 0) {
+          bar.classList.add('hidden');
+          bar.classList.remove('flex');
+          return;
+        }
+        bar.classList.remove('hidden');
+        bar.classList.add('flex');
+        bar.innerHTML = chips.map((c, idx) => `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
+            <span>${escapeHtml(c.label)}</span>
+            <button type="button" data-rm-chip="${idx}" class="font-bold hover:text-blue-950 cursor-pointer">×</button>
+          </span>
+        `).join('');
+
+        bar.querySelectorAll('[data-rm-chip]').forEach(btn => {
+          btn.addEventListener('click', () => removeSingleChip(chips[parseInt(btn.getAttribute('data-rm-chip'), 10)]));
+        });
+      }
+
+      function removeSingleChip(chip) {
+        const f = state.filters;
+        if (chip.key === 'category') { f.category = 'ALL'; syncPillGroup('.cat-pill', 'data-filter-category', 'ALL'); }
+        else if (chip.key === 'status') { f.status = 'ALL'; document.getElementById('filter-status').value = 'ALL'; }
+        else if (chip.key === 'provider') { f.providers.delete(chip.val); syncProviderPills(); }
+        else if (chip.key === 'fuel') f.fuels.delete(chip.val);
+        else if (chip.key === 'segment') f.segments.delete(chip.val);
+        else if (chip.key === 'brand') f.brands.delete(chip.val);
+        else if (chip.key === 'model') f.models.delete(chip.val);
+        else if (chip.key === 'transmission') { f.transmission = 'ALL'; syncPillGroup('.trans-pill', 'data-filter-transmission', 'ALL'); }
+        else if (chip.key === 'plateStatus') { f.plateStatus = 'ALL'; document.getElementById('filter-plate-status').value = 'ALL'; }
+        else if (chip.key === 'deliveryTime') { f.deliveryTime = 'ALL'; document.getElementById('filter-delivery-time').value = 'ALL'; }
+        else if (chip.key === 'neopatentati') { f.neopatentati = false; document.getElementById('filter-neopatentati').checked = false; }
+        else if (chip.key === 'campaign') { f.campaign = 'ALL'; document.getElementById('filter-campaign').value = 'ALL'; }
+        else if (chip.key === 'location') { f.location = ''; document.getElementById('filter-location').value = ''; }
+        else if (chip.key === 'priceMin') { f.priceMin = ''; document.getElementById('filter-price-min').value = ''; }
+        else if (chip.key === 'priceMax') { f.priceMax = ''; document.getElementById('filter-price-max').value = ''; }
+        else if (chip.key === 'search') {
+          f.search = '';
+          document.getElementById('global-search').value = '';
+          document.getElementById('btn-clear-search').classList.add('hidden');
+        }
+        applyFiltersAndRender(true);
+      }
+
+      function renderTable() {
+        const emptyState = document.getElementById('empty-state');
+        const noMatch = document.getElementById('no-match-state');
+        const tableWrap = document.getElementById('results-table-wrapper');
+        const pagBar = document.getElementById('pagination-bar');
+
+        if (state.vehicles.length === 0) {
+          emptyState.classList.remove('hidden');
+          noMatch.classList.add('hidden');
+          tableWrap.classList.add('hidden');
+          pagBar.classList.add('hidden');
+          return;
+        }
+
+        emptyState.classList.add('hidden');
+
+        if (state.filtered.length === 0) {
+          noMatch.classList.remove('hidden');
+          tableWrap.classList.add('hidden');
+          pagBar.classList.add('hidden');
+          return;
+        }
+
+        noMatch.classList.add('hidden');
+        tableWrap.classList.remove('hidden');
+        pagBar.classList.remove('hidden');
+
+        const total = state.filtered.length;
+        const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+
+        const start = (state.page - 1) * state.pageSize;
+        const end = Math.min(start + state.pageSize, total);
+        const slice = state.filtered.slice(start, end);
+
+        document.getElementById('pagination-info').textContent =
+          `Mostrando ${(start + 1).toLocaleString('it-IT')}–${end.toLocaleString('it-IT')} di ${total.toLocaleString('it-IT')} veicoli`;
+        document.getElementById('pagination-page-label').textContent =
+          `Pagina ${state.page.toLocaleString('it-IT')} di ${totalPages.toLocaleString('it-IT')}`;
+
+        document.getElementById('btn-page-first').disabled = state.page <= 1;
+        document.getElementById('btn-page-prev').disabled = state.page <= 1;
+        document.getElementById('btn-page-next').disabled = state.page >= totalPages;
+        document.getElementById('btn-page-last').disabled = state.page >= totalPages;
+
+        const tbody = document.getElementById('results-table-body');
+        tbody.innerHTML = slice.map(v => {
+          const provBadge = v.provider === 'Arval'
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">Arval</span>`
+            : v.provider === 'Ayvens'
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-cyan-50 text-cyan-700 border border-cyan-200">Ayvens</span>`
+            : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200">Leasys</span>`;
+
+          const statusBadge = v.status === 'Disponibile'
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-600 text-white">Disponibile</span>`
+            : v.status === 'In Transito'
+            ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-sky-100 text-sky-800 border border-sky-300">In Transito</span>`
+            : `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">Opzionata</span>`;
+
+          const catLabel = v.category === 'Furgone'
+            ? `<span class="font-bold text-indigo-700">🚐 Furgone</span>`
+            : `<span class="font-semibold text-slate-700">🚗 Auto</span>`;
+
+          const fuelBadge = v.fuel === 'Elettrico'
+            ? 'bg-teal-50 text-teal-800 border-teal-200'
+            : v.fuel.startsWith('Ibrido')
+            ? 'bg-sky-50 text-sky-800 border-sky-200'
+            : v.fuel === 'Diesel'
+            ? 'bg-slate-200/80 text-slate-800 border-slate-300'
+            : 'bg-indigo-50 text-indigo-800 border-indigo-200';
+
+          return `
+            <tr data-open-uid="${escapeHtml(v.uid)}" class="hover:bg-blue-50/60 transition cursor-pointer group">
+              <td class="py-3 px-3.5 align-top">
+                <div class="flex flex-wrap items-center gap-1.5">${provBadge}${statusBadge}</div>
+                <div class="text-[10px] font-mono text-slate-400 mt-1">Rif: ${escapeHtml(v.refId)}</div>
+              </td>
+              <td class="py-3 px-3.5 align-top">
+                <div>${catLabel}</div>
+                <div class="text-[11px] text-slate-500 mt-0.5 max-w-[155px] leading-snug">${escapeHtml(v.segment)}</div>
+              </td>
+              <td class="py-3 px-3.5 align-top">
+                <div class="font-extrabold text-slate-900 group-hover:text-blue-700 transition">${escapeHtml(v.brand)}</div>
+                <div class="font-bold text-slate-700 mt-0.5">${escapeHtml(v.model)}</div>
+                ${v.neopatentati ? `<span class="inline-block mt-1 px-1.5 py-0.2 rounded text-[10px] font-bold bg-blue-50 text-blue-700 border border-blue-200">Neopatentati</span>` : ''}
+              </td>
+              <td class="py-3 px-3.5 align-top max-w-[260px]">
+                <div class="text-slate-800 font-medium leading-snug line-clamp-2" title="${escapeHtml(v.version)}">${escapeHtml(v.version)}</div>
+                ${v.campaign ? `<span class="inline-block mt-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-amber-50 text-amber-800 border border-amber-200 max-w-[230px] truncate" title="${escapeHtml(v.campaign)}">${escapeHtml(v.campaign)}</span>` : ''}
+                ${v.listPrice ? `<div class="text-[11px] font-semibold text-slate-600 mt-0.5">Listino: € ${v.listPrice.toLocaleString('it-IT')}</div>` : ''}
+              </td>
+              <td class="py-3 px-3.5 align-top">
+                <span class="inline-block px-2 py-0.5 rounded text-[11px] font-semibold border ${fuelBadge}">${escapeHtml(v.fuel)}</span>
+                <div class="text-[11px] text-slate-600 mt-1">⚙️ ${escapeHtml(v.transmission)}</div>
+              </td>
+              <td class="py-3 px-3.5 align-top">
+                <div class="font-medium text-slate-800 max-w-[145px] truncate" title="${escapeHtml(v.color)}">${escapeHtml(v.color)}</div>
+                <div class="mt-1">
+                  ${v.isRegistered
+                    ? `<span class="px-1.5 py-0.5 rounded bg-slate-800 text-white font-mono text-[10px] font-bold">${escapeHtml(v.registrationLabel)}</span>`
+                    : `<span class="text-[10px] text-slate-400 font-medium">Da immatricolare</span>`}
+                </div>
+              </td>
+              <td class="py-3 px-3.5 align-top">
+                <div class="font-medium text-slate-800 max-w-[150px] truncate" title="${escapeHtml(v.location)}">📍 ${escapeHtml(v.location)}</div>
+                <div class="text-[11px] text-emerald-700 font-semibold mt-1">${escapeHtml(v.deliveryLabel)}</div>
+              </td>
+              <td class="py-3 px-3.5 align-top text-right">
+                <button type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-100 group-hover:bg-blue-600 text-slate-700 group-hover:text-white transition cursor-pointer">
+                  Scheda →
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('[data-open-uid]').forEach(row => {
+          row.addEventListener('click', () => openModal(row.getAttribute('data-open-uid')));
+        });
+      }
+
+      // =========================================================================
+      // 9. VEHICLE DETAIL MODAL & CLIENT WHATSAPP/EMAIL COPY
+      // =========================================================================
+      function openModal(uid) {
+        const v = state.vehicles.find(item => item.uid === uid);
+        if (!v) return;
+        state.selectedVehicle = v;
+
+        document.getElementById('modal-badges').innerHTML = `
+          <span class="px-2.5 py-0.5 rounded text-xs font-bold bg-slate-800 text-white">${v.provider}</span>
+          <span class="px-2.5 py-0.5 rounded text-xs font-bold bg-emerald-100 text-emerald-800">${v.status}</span>
+          <span class="px-2.5 py-0.5 rounded text-xs font-semibold bg-slate-200 text-slate-800">${v.category} • ${escapeHtml(v.segment)}</span>
+        `;
+        document.getElementById('modal-title').textContent = `${v.brand} ${v.model}`;
+        document.getElementById('modal-subtitle').textContent = v.version;
+
+        const fields = [
+          { label: 'Noleggiatore / Stato Grezzo', val: `${v.provider} (${v.rawStatus})` },
+          { label: 'Rif. Univoco / Codici', val: [v.refId, v.secondaryCode].filter(Boolean).join(' • ') },
+          { label: 'Alimentazione', val: v.fuel },
+          { label: 'Cambio', val: v.transmission },
+          { label: 'Colore Esterno', val: v.color },
+          { label: 'Targa / Immatricolazione', val: v.registrationLabel },
+          { label: 'Disponibilità / Tempi Consegna', val: v.deliveryLabel },
+          { label: 'Condizioni / Scadenze', val: v.orderCondition || 'Standard' },
+          { label: 'Ubicazione / Piazzale', val: v.location },
+          { label: 'Indirizzo / Dealer', val: v.locationAddress || 'Non specificato' },
+          { label: 'Campagna / Basket', val: v.campaign || 'Nessuna' },
+          { label: 'Prezzo Listino / CO2', val: `${v.listPrice ? `€ ${v.listPrice.toLocaleString('it-IT')}` : 'N/D'} ${v.co2 ? `• ${v.co2} g/km` : ''}` }
+        ];
+
+        let html = `
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            ${fields.map(f => `
+              <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">${f.label}</div>
+                <div class="text-xs sm:text-sm font-bold text-slate-800 mt-0.5 break-words">${escapeHtml(f.val)}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+
+        if (v.optionals) {
+          html += `
+            <div class="p-4 rounded-xl bg-blue-50 border border-blue-200">
+              <div class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-1">Optional Inclusi</div>
+              <p class="text-xs sm:text-sm text-slate-700 leading-relaxed">${escapeHtml(v.optionals)}</p>
+            </div>
+          `;
+        }
+
+        document.getElementById('modal-body').innerHTML = html;
+        const modal = document.getElementById('detail-modal');
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeModal() {
+        const modal = document.getElementById('detail-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        state.selectedVehicle = null;
+      }
+
+      function copyClientQuote() {
+        const v = state.selectedVehicle;
+        if (!v) return;
+        const includeProv = document.getElementById('chk-include-provider-quote').checked;
+
+        const lines = [
+          `🚗 *${v.brand} ${v.model}*`,
+          `📋 Versione: ${v.version}`,
+          `⛽ Alimentazione: ${v.fuel} | ⚙️ Cambio: ${v.transmission}`,
+          `🎨 Colore: ${v.color}`,
+          `📅 Disponibilità: ${v.deliveryLabel}`,
+          `🔢 Immatricolazione: ${v.registrationLabel}`,
+          v.optionals ? `✨ Optional principali: ${v.optionals}` : null,
+          includeProv ? `🔖 Rif. Noleggiatore: ${v.provider} (${v.refId})` : null
+        ].filter(Boolean);
+
+        const ta = document.createElement('textarea');
+        ta.value = lines.join('\n');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('Scheda cliente copiata! Pronta da incollare su WhatsApp o Email.', 'success');
+        } catch (e) {
+          showToast('Impossibile copiare negli appunti.', 'error');
+        }
+        document.body.removeChild(ta);
+      }
+
+      // =========================================================================
+      // 10. EXPORT FILTERED RESULTS TO CSV (EXCEL-COMPATIBLE UTF-8 BOM)
+      // =========================================================================
+      function exportFilteredCsv() {
+        if (state.filtered.length === 0) return;
+        const headers = [
+          'Provider', 'Rif. Univoco', 'Stato', 'Categoria', 'Segmento',
+          'Marca', 'Modello', 'Versione', 'Alimentazione', 'Cambio',
+          'Colore', 'Immatricolazione', 'Disponibilita / Consegna',
+          'Ubicazione', 'Campagna / Basket', 'Prezzo Listino', 'Neopatentati'
+        ];
+
+        const escapeCsvCell = (val) => {
+          const s = String(val ?? '').replace(/"/g, '""');
+          return `"${s}"`;
+        };
+
+        const lines = [headers.map(escapeCsvCell).join(';')];
+        for (const v of state.filtered) {
+          lines.push([
+            v.provider, v.refId, v.status, v.category, v.segment,
+            v.brand, v.model, v.version, v.fuel, v.transmission,
+            v.color, v.registrationLabel, v.deliveryLabel,
+            v.location, v.campaign, v.listPrice ?? '', v.neopatentati ? 'SI' : 'NO'
+          ].map(escapeCsvCell).join(';'));
+        }
+
+        const blob = new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `Stock_NLT_Filtrato_${new Date().toISOString().slice(0, 10)}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast(`Esportati ${state.filtered.length.toLocaleString('it-IT')} veicoli in CSV!`, 'success');
+      }
+
+      // =========================================================================
+      // 11. UTILITIES & EVENT LISTENERS
+      // =========================================================================
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function escapeRegExp(str) {
+        return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      }
+
+      function syncPillGroup(selector, attr, activeVal) {
+        document.querySelectorAll(selector).forEach(btn => {
+          if (btn.getAttribute(attr) === activeVal) {
+            btn.classList.add('bg-white', 'shadow-xs', 'text-slate-900');
+            btn.classList.remove('text-slate-600');
+          } else {
+            btn.classList.remove('bg-white', 'shadow-xs', 'text-slate-900');
+            btn.classList.add('text-slate-600');
+          }
+        });
+      }
+
+      function syncProviderPills() {
+        document.querySelectorAll('[data-provider-pill]').forEach(btn => {
+          const prov = btn.getAttribute('data-provider-pill');
+          const active = state.filters.providers.has(prov);
+          btn.className = 'prov-pill py-1.5 px-2 rounded-xl border text-xs font-bold transition cursor-pointer ';
+          if (!active) {
+            btn.className += 'border-slate-200 bg-white text-slate-600';
+          } else if (prov === 'Arval') {
+            btn.className += 'border-emerald-500 bg-emerald-50 text-emerald-800';
+          } else if (prov === 'Ayvens') {
+            btn.className += 'border-cyan-500 bg-cyan-50 text-cyan-800';
+          } else {
+            btn.className += 'border-rose-500 bg-rose-50 text-rose-800';
+          }
+        });
+      }
+
+      function debounce(fn, delay = 180) {
+        let timer;
+        return (...args) => {
+          clearTimeout(timer);
+          timer = setTimeout(() => fn(...args), delay);
+        };
+      }
+
+      function resetAllFilters() {
+        state.filters = {
+          search: '',
+          category: 'ALL',
+          status: 'Disponibile',
+          providers: new Set(),
+          fuels: new Set(),
+          segments: new Set(),
+          brands: new Set(),
+          models: new Set(),
+          transmission: 'ALL',
+          plateStatus: 'ALL',
+          deliveryTime: 'ALL',
+          neopatentati: false,
+          campaign: 'ALL',
+          location: '',
+          priceMin: '',
+          priceMax: '',
+          sort: 'brand_asc'
+        };
+
+        document.getElementById('global-search').value = '';
+        document.getElementById('btn-clear-search').classList.add('hidden');
+        document.getElementById('filter-status').value = 'Disponibile';
+        document.getElementById('brand-search-input').value = '';
+        document.getElementById('model-search-input').value = '';
+        document.getElementById('filter-plate-status').value = 'ALL';
+        document.getElementById('filter-delivery-time').value = 'ALL';
+        document.getElementById('filter-neopatentati').checked = false;
+        document.getElementById('filter-campaign').value = 'ALL';
+        document.getElementById('filter-location').value = '';
+        document.getElementById('filter-price-min').value = '';
+        document.getElementById('filter-price-max').value = '';
+        document.getElementById('sort-select').value = 'brand_asc';
+
+        syncPillGroup('.cat-pill', 'data-filter-category', 'ALL');
+        syncPillGroup('.trans-pill', 'data-filter-transmission', 'ALL');
+        syncProviderPills();
+        applyFiltersAndRender(true);
+      }
+
+      function toggleUploadPanel(forceOpen = null) {
+        const panel = document.getElementById('upload-panel-section');
+        const chevron = document.getElementById('upload-panel-chevron');
+        const toggleBtn = document.getElementById('btn-toggle-upload-panel');
+        if (!panel) return;
+
+        const isCurrentlyHidden = panel.classList.contains('hidden');
+        const shouldOpen = forceOpen !== null ? forceOpen : isCurrentlyHidden;
+
+        if (shouldOpen) {
+          panel.classList.remove('hidden');
+          if (chevron) chevron.classList.add('rotate-180');
+          if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'true');
+        } else {
+          panel.classList.add('hidden');
+          if (chevron) chevron.classList.remove('rotate-180');
+          if (toggleBtn) toggleBtn.setAttribute('aria-expanded', 'false');
+        }
+      }
+
+      async function init() {
+        renderSourcesList();
+        const saved = await loadStorage();
+        if (saved.vehicles && saved.vehicles.length > 0) {
+          state.vehicles = saved.vehicles;
+          state.sources = saved.sources || [];
+          renderSourcesList();
+          rebuildDynamicFilterOptions();
+        }
+        applyFiltersAndRender(true);
+
+        // Toggle Upload Panel from Header "Carica File" button (closed by default)
+        const toggleUploadBtn = document.getElementById('btn-toggle-upload-panel');
+        if (toggleUploadBtn) {
+          toggleUploadBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            toggleUploadPanel();
+          });
+        }
+
+        // Close button inside Upload Panel
+        const closeUploadBtn = document.getElementById('btn-close-upload-panel');
+        if (closeUploadBtn) {
+          closeUploadBtn.addEventListener('click', (e) => {
+            e.preventDefault();
+            toggleUploadPanel(false);
+          });
+        }
+
+        // File Input & Drag-Drop Bindings (OS dialog opens ONLY via "Sfoglia File" label)
+        const fileInput = document.getElementById('file-input');
+        const dropzone = document.getElementById('dropzone');
+
+        fileInput.addEventListener('change', (e) => {
+          const picked = Array.from(e.target.files || []);
+          e.target.value = ''; // Reset after copying FileList so same file can be re-uploaded
+          if (picked.length > 0) {
+            handleFiles(picked);
+          }
+        });
+
+        dropzone.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          dropzone.classList.add('dropzone-active');
+        });
+        dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dropzone-active'));
+        dropzone.addEventListener('drop', (e) => {
+          e.preventDefault();
+          dropzone.classList.remove('dropzone-active');
+          const dropped = Array.from(e.dataTransfer?.files || []);
+          if (dropped.length > 0) {
+            handleFiles(dropped);
+          }
+        });
+
+        // Toggle diagnostics log box
+        document.getElementById('btn-toggle-diag').addEventListener('click', () => {
+          document.getElementById('diag-log-box').classList.toggle('hidden');
+        });
+
+        // Clear all
+        document.getElementById('btn-clear-all').addEventListener('click', async () => {
+          state.vehicles = [];
+          state.filtered = [];
+          state.sources = [];
+          await clearStorage();
+          renderSourcesList();
+          rebuildDynamicFilterOptions();
+          applyFiltersAndRender(true);
+          showToast('Archivio svuotato.', 'info');
+        });
+
+        // Export CSV
+        document.getElementById('btn-export-csv').addEventListener('click', exportFilteredCsv);
+
+        // Category Pills
+        document.querySelectorAll('.cat-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-filter-category');
+            state.filters.category = val;
+            syncPillGroup('.cat-pill', 'data-filter-category', val);
+            applyFiltersAndRender(true);
+          });
+        });
+
+        // Status Select
+        document.getElementById('filter-status').addEventListener('change', (e) => {
+          state.filters.status = e.target.value;
+          applyFiltersAndRender(true);
+        });
+
+        // Provider Multi-Toggle Pills
+        document.querySelectorAll('[data-provider-pill]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const prov = btn.getAttribute('data-provider-pill');
+            if (state.filters.providers.has(prov)) state.filters.providers.delete(prov);
+            else state.filters.providers.add(prov);
+            syncProviderPills();
+            applyFiltersAndRender(true);
+          });
+        });
+
+        // Transmission Pills
+        document.querySelectorAll('.trans-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const val = btn.getAttribute('data-filter-transmission');
+            state.filters.transmission = val;
+            syncPillGroup('.trans-pill', 'data-filter-transmission', val);
+            applyFiltersAndRender(true);
+          });
+        });
+
+        // Delegated Checkbox Facets
+        document.getElementById('filter-sidebar').addEventListener('change', (e) => {
+          const target = e.target;
+          if (!target.matches('input[data-facet]')) return;
+          const facet = target.getAttribute('data-facet');
+          const val = target.value;
+          const map = {
+            fuel: state.filters.fuels,
+            segment: state.filters.segments,
+            brand: state.filters.brands,
+            model: state.filters.models
+          };
+          const set = map[facet];
+          if (!set) return;
+          if (target.checked) set.add(val);
+          else set.delete(val);
+
+          if (facet === 'brand' && state.filters.brands.size > 0 && state.filters.models.size > 0) {
+            const validModels = new Set(state.vehicles.filter(v => state.filters.brands.has(v.brand)).map(v => v.model));
+            for (const m of [...state.filters.models]) {
+              if (!validModels.has(m)) state.filters.models.delete(m);
+            }
+          }
+          applyFiltersAndRender(true);
+        });
+
+        document.getElementById('brand-search-input').addEventListener('input', () => updateFacets());
+        document.getElementById('model-search-input').addEventListener('input', () => updateFacets());
+
+        // Extra Filters
+        document.getElementById('filter-plate-status').addEventListener('change', (e) => {
+          state.filters.plateStatus = e.target.value;
+          applyFiltersAndRender(true);
+        });
+        document.getElementById('filter-delivery-time').addEventListener('change', (e) => {
+          state.filters.deliveryTime = e.target.value;
+          applyFiltersAndRender(true);
+        });
+        document.getElementById('filter-neopatentati').addEventListener('change', (e) => {
+          state.filters.neopatentati = e.target.checked;
+          applyFiltersAndRender(true);
+        });
+        document.getElementById('filter-campaign').addEventListener('change', (e) => {
+          state.filters.campaign = e.target.value;
+          applyFiltersAndRender(true);
+        });
+
+        const debouncedApply = debounce(() => applyFiltersAndRender(true), 180);
+        document.getElementById('filter-location').addEventListener('input', (e) => {
+          state.filters.location = e.target.value;
+          debouncedApply();
+        });
+        document.getElementById('filter-price-min').addEventListener('input', (e) => {
+          state.filters.priceMin = e.target.value;
+          debouncedApply();
+        });
+        document.getElementById('filter-price-max').addEventListener('input', (e) => {
+          state.filters.priceMax = e.target.value;
+          debouncedApply();
+        });
+
+        // Global Search
+        const searchInput = document.getElementById('global-search');
+        const clearSearchBtn = document.getElementById('btn-clear-search');
+        searchInput.addEventListener('input', (e) => {
+          state.filters.search = e.target.value;
+          if (state.filters.search) clearSearchBtn.classList.remove('hidden');
+          else clearSearchBtn.classList.add('hidden');
+          debouncedApply();
+        });
+        clearSearchBtn.addEventListener('click', () => {
+          searchInput.value = '';
+          state.filters.search = '';
+          clearSearchBtn.classList.add('hidden');
+          applyFiltersAndRender(true);
+        });
+
+        // Sort & Table Headers
+        document.getElementById('sort-select').addEventListener('change', (e) => {
+          state.filters.sort = e.target.value;
+          applyFiltersAndRender(false);
+        });
+        document.querySelectorAll('[data-sort-col]').forEach(th => {
+          th.addEventListener('click', () => {
+            const col = th.getAttribute('data-sort-col');
+            const map = {
+              provider: 'provider_asc',
+              segment: 'segment_asc',
+              brand: state.filters.sort === 'brand_asc' ? 'brand_desc' : 'brand_asc',
+              fuel: 'fuel_asc',
+              delivery: 'delivery_asc'
+            };
+            if (map[col]) {
+              state.filters.sort = map[col];
+              const sel = document.getElementById('sort-select');
+              if ([...sel.options].some(o => o.value === map[col])) sel.value = map[col];
+              applyFiltersAndRender(false);
+            }
+          });
+        });
+
+        // Pagination
+        document.getElementById('btn-page-first').addEventListener('click', () => { state.page = 1; renderTable(); });
+        document.getElementById('btn-page-prev').addEventListener('click', () => { if (state.page > 1) { state.page--; renderTable(); } });
+        document.getElementById('btn-page-next').addEventListener('click', () => {
+          const maxP = Math.ceil(state.filtered.length / state.pageSize);
+          if (state.page < maxP) { state.page++; renderTable(); }
+        });
+        document.getElementById('btn-page-last').addEventListener('click', () => {
+          state.page = Math.max(1, Math.ceil(state.filtered.length / state.pageSize));
+          renderTable();
+        });
+
+        // Resets
+        document.getElementById('btn-reset-filters').addEventListener('click', resetAllFilters);
+        document.getElementById('btn-nomatch-reset').addEventListener('click', resetAllFilters);
+
+        // Mobile Drawer
+        const sidebar = document.getElementById('filter-sidebar');
+        document.getElementById('btn-mobile-filters').addEventListener('click', () => sidebar.classList.remove('hidden'));
+        document.getElementById('btn-close-mobile-filters').addEventListener('click', () => sidebar.classList.add('hidden'));
+        sidebar.addEventListener('click', (e) => { if (e.target === sidebar) sidebar.classList.add('hidden'); });
+
+        // Modal
+        document.getElementById('btn-close-modal').addEventListener('click', closeModal);
+        document.getElementById('btn-close-modal-footer').addEventListener('click', closeModal);
+        document.getElementById('detail-modal').addEventListener('click', (e) => { if (e.target.id === 'detail-modal') closeModal(); });
+        document.getElementById('btn-copy-quote').addEventListener('click', copyClientQuote);
+        document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
