@@ -1,0 +1,2152 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Stock Finder NLT — Arval, Ayvens &amp; Leasys</title>
+  <!-- Libreria SheetJS per lettura file Excel (.xlsx, .xls) e CSV -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <style>
+    :root {
+      --bg-page: #f1f5f9;
+      --bg-card: #ffffff;
+      --bg-dark: #0f172a;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --radius: 14px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, Helvetica, Arial, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.45;
+      padding-bottom: 40px;
+    }
+    .container {
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 12px 14px;
+    }
+    /* Header */
+    .topbar {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #fff;
+      border-radius: 18px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 10px 24px -10px rgba(15, 23, 42, 0.45);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand-box { display: flex; align-items: center; gap: 12px; }
+    .brand-logo {
+      width: 44px; height: 44px; border-radius: 12px;
+      background: linear-gradient(135deg, #3b82f6, #1d4ed8);
+      display: flex; align-items: center; justify-content: center;
+      font-weight: 900; font-size: 15px; letter-spacing: 0.5px; color: #fff;
+      flex-shrink: 0;
+    }
+    .brand-title { font-size: 18px; font-weight: 800; line-height: 1.2; }
+    .brand-sub { font-size: 12.5px; color: #94a3b8; margin-top: 2px; }
+    .topbar-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .status-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.15);
+      padding: 7px 12px; border-radius: 999px;
+      font-size: 12.5px; font-weight: 600; color: #e2e8f0;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; }
+    .dot.active { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+    .btn {
+      border: none; border-radius: 11px; padding: 9px 15px;
+      font-size: 13.5px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      transition: all 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-secondary { background: #fff; color: #0f172a; border: 1px solid #cbd5e1; }
+    .btn-secondary:hover { background: #f8fafc; }
+    .btn-danger { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+    .btn-danger:hover { background: #fee2e2; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-success:hover { background: #15803d; }
+
+    /* Card */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .hidden { display: none !important; }
+
+    /* Upload Drawer */
+    .upload-header {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
+    }
+    .upload-title { font-size: 16px; font-weight: 800; color: #0f172a; }
+    .upload-desc { font-size: 13px; color: #475569; margin-top: 3px; }
+    .upload-controls { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }
+    .provider-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+      gap: 10px;
+    }
+    .provider-box {
+      border: 1px solid #e2e8f0; border-radius: 12px; padding: 12px 14px;
+      background: #f8fafc;
+    }
+    .provider-box-top {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+    }
+    .prov-name { font-weight: 800; font-size: 13.5px; letter-spacing: 0.3px; }
+    .prov-arval { color: #15803d; }
+    .prov-ayvens { color: #0369a1; }
+    .prov-leasys { color: #7e22ce; }
+    .prov-count {
+      font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px;
+      background: #e2e8f0; color: #475569;
+    }
+    .prov-count.loaded { background: #dcfce7; color: #166534; }
+    .prov-meta { font-size: 12px; color: #64748b; }
+
+    /* Alert Banner */
+    .alert-banner {
+      background: #fef2f2; border: 1px solid #fecaca; color: #991b1b;
+      border-radius: 12px; padding: 12px 14px; margin-bottom: 14px;
+      font-size: 13px; font-weight: 600;
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    }
+
+    /* KPI Grid */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px; margin-bottom: 14px;
+    }
+    .kpi-card {
+      background: #fff; border: 1px solid var(--border); border-radius: var(--radius);
+      padding: 14px 16px;
+    }
+    .kpi-label {
+      font-size: 11px; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.5px; color: #64748b; margin-bottom: 6px;
+    }
+    .kpi-big { font-size: 28px; font-weight: 900; color: #0f172a; line-height: 1.1; }
+    .kpi-sub { font-size: 12px; color: #64748b; margin-top: 5px; }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+    .kpi-chip {
+      border: 1px solid transparent; border-radius: 9px; padding: 5px 10px;
+      font-size: 12.5px; font-weight: 700; cursor: pointer; transition: all 0.15s;
+    }
+    .kpi-chip.active { outline: 2px solid #0f172a; }
+    .chip-green { background: #dcfce7; color: #166534; }
+    .chip-amber { background: #fef3c7; color: #92400e; }
+    .chip-blue { background: #dbeafe; color: #1e40af; }
+    .chip-orange { background: #ffedd5; color: #9a3412; }
+    .chip-purple { background: #f3e8ff; color: #6b21a8; }
+    .chip-slate { background: #f1f5f9; color: #334155; }
+    .prov-list { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 700; }
+    .prov-row { display: flex; justify-content: space-between; }
+
+    /* Search & Filters */
+    .toolbar-row {
+      display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    }
+    .search-input {
+      flex: 1; min-width: 240px; border: 1px solid #cbd5e1; border-radius: 11px;
+      padding: 10px 14px; font-size: 14px; color: #0f172a; outline: none;
+    }
+    .search-input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+    .filters-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+      gap: 10px; margin-top: 14px; padding-top: 14px; border-top: 1px solid #e2e8f0;
+    }
+    .filter-group label {
+      display: block; font-size: 11.5px; font-weight: 700; color: #475569; margin-bottom: 4px;
+    }
+    .filter-select {
+      width: 100%; border: 1px solid #cbd5e1; border-radius: 10px;
+      padding: 8px 10px; font-size: 13px; background: #fff; color: #0f172a;
+    }
+
+    /* Table */
+    .table-header-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 8px; margin-bottom: 10px;
+    }
+    .table-wrap {
+      width: 100%; overflow-x: auto; border: 1px solid #e2e8f0; border-radius: 12px;
+    }
+    .data-table {
+      width: 100%; border-collapse: collapse; min-width: 960px; font-size: 13px;
+    }
+    .data-table thead th {
+      background: #f8fafc; color: #475569; font-size: 11px; font-weight: 800;
+      text-transform: uppercase; letter-spacing: 0.4px; text-align: left;
+      padding: 11px 12px; border-bottom: 1px solid #e2e8f0; white-space: nowrap;
+    }
+    .data-table thead th.sortable { cursor: pointer; user-select: none; }
+    .data-table thead th.sortable:hover { color: #0f172a; background: #f1f5f9; }
+    .data-table tbody tr {
+      border-bottom: 1px solid #f1f5f9; transition: background 0.1s;
+    }
+    .data-table tbody tr:hover { background: #f8fafc; }
+    .data-table tbody tr.sub-row { background: #f8fafc; }
+    .data-table tbody tr.sub-row:hover { background: #f1f5f9; }
+    .data-table td { padding: 11px 12px; vertical-align: middle; }
+
+    /* Badges */
+    .badge {
+      display: inline-block; padding: 3px 9px; border-radius: 7px;
+      font-size: 11.5px; font-weight: 700; white-space: nowrap;
+    }
+    .badge-arval { background: #dcfce7; color: #166534; }
+    .badge-ayvens { background: #dbeafe; color: #1e40af; }
+    .badge-leasys { background: #f3e8ff; color: #6b21a8; }
+    .badge-auto { background: #eff6ff; color: #1d4ed8; }
+    .badge-furgoni { background: #ffedd5; color: #9a3412; }
+    .badge-n1 { background: #f3e8ff; color: #7e22ce; border: 1px solid #e9d5ff; }
+    .badge-libera { background: #dcfce7; color: #166534; }
+    .badge-opzionata { background: #fef3c7; color: #92400e; }
+    .badge-mista { background: #e0f2fe; color: #075985; }
+    .badge-targata { background: #dcfce7; color: #166534; }
+    .badge-non-targata { background: #f1f5f9; color: #475569; }
+    .badge-qty-btn {
+      background: #0f172a; color: #fff; border: none; border-radius: 999px;
+      padding: 3px 10px; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .badge-qty-btn:hover { background: #334155; }
+    .veh-title { font-weight: 800; font-size: 13.5px; color: #0f172a; }
+    .veh-sub { font-size: 12.5px; color: #334155; margin-top: 2px; }
+    .veh-meta { font-size: 11.5px; color: #64748b; margin-top: 2px; }
+    .btn-row-action {
+      background: #fff; border: 1px solid #cbd5e1; color: #334155;
+      border-radius: 8px; padding: 6px 11px; font-size: 12px; font-weight: 700;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn-row-action:hover { background: #f1f5f9; border-color: #94a3b8; }
+
+    /* Pagination */
+    .pagination-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 10px; margin-top: 12px; font-size: 13px; color: #475569;
+    }
+    .page-btns { display: flex; gap: 6px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(15, 23, 42, 0.55);
+      display: flex; align-items: center; justify-content: center;
+      padding: 16px; z-index: 1000;
+    }
+    .modal-card {
+      background: #fff; border-radius: 16px; max-width: 780px; width: 100%;
+      max-height: 88vh; overflow-y: auto; padding: 20px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.35);
+    }
+    .modal-top {
+      display: flex; justify-content: space-between; align-items: flex-start;
+      gap: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 12px; margin-bottom: 14px;
+    }
+    .detail-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px; margin-bottom: 14px;
+    }
+    .detail-item {
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 11px;
+    }
+    .detail-lbl { font-size: 11px; font-weight: 700; color: #64748b; text-transform: uppercase; }
+    .detail-val { font-size: 13.5px; font-weight: 700; color: #0f172a; margin-top: 2px; word-break: break-word; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand-box">
+        <div class="brand-logo">NLT</div>
+        <div>
+          <div class="brand-title">Stock Finder NLT — Arval, Ayvens &amp; Leasys</div>
+          <div class="brand-sub">Ricerca unificata pronta consegna &amp; veicoli in stock</div>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="status-pill">
+          <span class="dot" id="archiveDot"></span>
+          <span id="archiveStatusText">Caricamento stock...</span>
+        </div>
+        <button type="button" class="btn btn-secondary" id="syncOnlineBtn" title="Ricarica lo stock pubblicato online">Aggiorna Dati ↻</button>
+        <button type="button" class="btn btn-primary" id="toggleUploadBtn">Carica File ▼</button>
+      </div>
+    </header>
+
+    <!-- Upload Drawer -->
+    <section class="card hidden" id="uploadDrawer">
+      <div class="upload-header">
+        <div>
+          <div class="upload-title">Caricamento e Pubblicazione Stock NLT</div>
+          <div class="upload-desc">
+            Carica i listini (.xlsx, .xls, .csv) di Arval, Ayvens e Leasys, poi clicca su <strong>Pubblica Stock Online</strong> per renderli subito visibili a tutti gli utenti che aprono il sito.
+          </div>
+        </div>
+        <button type="button" class="btn btn-secondary" id="closeUploadBtn">Chiudi ✕</button>
+      </div>
+      <div class="upload-controls">
+        <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" multiple class="hidden" />
+        <button type="button" class="btn btn-primary" id="browseFilesBtn">Sfoglia File (.xlsx / .csv)</button>
+        <button type="button" class="btn btn-success" id="publishGithubBtn">Pubblica Stock Online ☁️</button>
+        <button type="button" class="btn btn-secondary" id="configGithubBtn">Imposta Token Agente 🔑</button>
+        <button type="button" class="btn btn-danger" id="clearAllBtn">Svuota Archivio</button>
+      </div>
+      <div id="githubTokenBox" class="hidden" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:14px;">
+        <div style="font-size:12.5px;font-weight:800;color:#0f172a;margin-bottom:4px;">Configurazione Pubblicazione GitHub (solo per l'agente)</div>
+        <div style="font-size:12px;color:#475569;margin-bottom:8px;">
+          Inserisci il Personal Access Token di GitHub con permesso <code>Contents: Read and write</code> sul repository <strong>Sear333/Stock-Finder-NLT</strong>. Viene salvato solo su questo dispositivo.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="password" id="githubTokenInput" class="search-input" style="padding:8px 12px;font-size:13px;" placeholder="github_pat_... oppure ghp_..." />
+          <button type="button" class="btn btn-primary" id="saveGithubTokenBtn">Salva Token</button>
+          <button type="button" class="btn btn-secondary" id="closeGithubTokenBtn">Chiudi</button>
+        </div>
+      </div>
+      <div id="publishStatusMsg" class="hidden" style="font-size:12.5px;font-weight:700;padding:9px 12px;border-radius:10px;margin-bottom:12px;"></div>
+      <div class="provider-grid">
+        <div class="provider-box">
+          <div class="provider-box-top">
+            <span class="prov-name prov-arval">ARVAL</span>
+            <span class="prov-count" id="arvalCountBadge">Non caricato</span>
+          </div>
+          <div class="prov-meta" id="arvalMetaText">Nessun file caricato</div>
+        </div>
+        <div class="provider-box">
+          <div class="provider-box-top">
+            <span class="prov-name prov-ayvens">AYVENS (ALD / LeasePlan)</span>
+            <span class="prov-count" id="ayvensCountBadge">Non caricato</span>
+          </div>
+          <div class="prov-meta" id="ayvensMetaText">Nessun file caricato</div>
+        </div>
+        <div class="provider-box">
+          <div class="provider-box-top">
+            <span class="prov-name prov-leasys">LEASYS</span>
+            <span class="prov-count" id="leasysCountBadge">Non caricato</span>
+          </div>
+          <div class="prov-meta" id="leasysMetaText">Nessun file caricato</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Alert Banner -->
+    <div class="alert-banner hidden" id="alertBanner">
+      <span id="alertText"></span>
+      <button type="button" id="closeAlertBtn" style="background:none;border:none;font-weight:900;cursor:pointer;color:#991b1b;">✕</button>
+    </div>
+
+    <!-- KPI Cards -->
+    <section class="kpi-grid">
+      <div class="kpi-card">
+        <div class="kpi-label">Vetture Filtrate</div>
+        <div class="kpi-big" id="kpiFiltered">0</div>
+        <div class="kpi-sub">su <strong id="kpiTotal">0</strong> in archivio (<span id="kpiGroupsCount">0</span> configurazioni)</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Disponibilità</div>
+        <div class="chip-row">
+          <button type="button" class="kpi-chip chip-green" id="kpiChipLibere">Libere: 0</button>
+          <button type="button" class="kpi-chip chip-amber" id="kpiChipOpzionate">Opzionate: 0</button>
+        </div>
+        <div class="kpi-sub">Clicca per filtrare o deselezionare</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Categoria Veicoli</div>
+        <div class="chip-row">
+          <button type="button" class="kpi-chip chip-blue" id="kpiChipAuto">Auto: 0</button>
+          <button type="button" class="kpi-chip chip-orange" id="kpiChipFurgoni">Furgoni: 0</button>
+          <button type="button" class="kpi-chip chip-purple" id="kpiChipN1">Omolog. N1: 0</button>
+        </div>
+        <div class="kpi-sub">Auto M1, Omologate N1 &amp; Furgoni</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Immatricolazione</div>
+        <div class="chip-row">
+          <button type="button" class="kpi-chip chip-green" id="kpiChipTargate">Targate: 0</button>
+          <button type="button" class="kpi-chip chip-slate" id="kpiChipNonTargate">Non targate: 0</button>
+        </div>
+        <div class="kpi-sub">Pronte targate vs da immatricolare</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Ripartizione Provider</div>
+        <div class="prov-list">
+          <div class="prov-row"><span class="prov-arval">Arval</span><span id="kpiArval">0</span></div>
+          <div class="prov-row"><span class="prov-ayvens">Ayvens</span><span id="kpiAyvens">0</span></div>
+          <div class="prov-row"><span class="prov-leasys">Leasys</span><span id="kpiLeasys">0</span></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Search & Filters -->
+    <section class="card">
+      <div class="toolbar-row">
+        <input type="text" class="search-input" id="searchInput" placeholder="Cerca marca, modello, versione, colore, consegna o ID / riferimento..." />
+        <button type="button" class="btn btn-secondary" id="toggleFiltersBtn">Filtri ▼</button>
+        <button type="button" class="btn btn-primary" id="exportExcelBtn">Esporta Filtrati (.xls)</button>
+      </div>
+      <div class="filters-grid hidden" id="filtersPanel">
+        <div class="filter-group">
+          <label for="filterProvider">Noleggiatore (Provider)</label>
+          <select class="filter-select" id="filterProvider">
+            <option value="ALL">Tutti i provider</option>
+            <option value="Arval">Arval</option>
+            <option value="Ayvens">Ayvens</option>
+            <option value="Leasys">Leasys</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filterStatus">Disponibilità</label>
+          <select class="filter-select" id="filterStatus">
+            <option value="ALL">Tutte (Libere + Opzionate)</option>
+            <option value="Libera">Solo Libere</option>
+            <option value="Opzionata">Solo Opzionate</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filterCategory">Categoria / Omologazione</label>
+          <select class="filter-select" id="filterCategory">
+            <option value="ALL">Tutte le categorie</option>
+            <option value="Auto">Solo Auto</option>
+            <option value="Furgoni">Solo Furgoni</option>
+            <option value="Omologazione N1">Solo Auto Omologate N1</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filterPlate">Immatricolazione</label>
+          <select class="filter-select" id="filterPlate">
+            <option value="ALL">Tutte (Targate + Non targate)</option>
+            <option value="TARGATA">Solo Targate</option>
+            <option value="NON_TARGATA">Solo Non targate</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filterBrand">Marca</label>
+          <select class="filter-select" id="filterBrand">
+            <option value="ALL">Tutte le marche</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filterFuel">Alimentazione</label>
+          <select class="filter-select" id="filterFuel">
+            <option value="ALL">Tutte le alimentazioni</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filterTransmission">Cambio</label>
+          <select class="filter-select" id="filterTransmission">
+            <option value="ALL">Tutti i cambi</option>
+            <option value="Automatico">Automatico</option>
+            <option value="Manuale">Manuale</option>
+          </select>
+        </div>
+        <div class="filter-group">
+          <label for="filterNeopatentati">Neopatentati</label>
+          <select class="filter-select" id="filterNeopatentati">
+            <option value="ALL">Tutti i veicoli</option>
+            <option value="SI">Solo idonei Neopatentati</option>
+          </select>
+        </div>
+        <div class="filter-group" style="display:flex;align-items:flex-end;">
+          <button type="button" class="btn btn-secondary" id="resetFiltersBtn" style="width:100%;">Azzera Filtri</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Results Table -->
+    <section class="card">
+      <div class="table-header-bar">
+        <div>
+          <strong style="font-size:15px;">Elenco Veicoli Disponibili</strong>
+          <div style="font-size:12px;color:#64748b;" id="tableSubtitle">Carica uno o più file per iniziare la ricerca</div>
+        </div>
+        <div style="font-size:12px;color:#64748b;" id="sortIndicator">Ordinamento: Marca / Modello</div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="data-table" id="vehiclesTable">
+          <thead>
+            <tr>
+              <th>Provider</th>
+              <th class="sortable" data-sort="model">Veicolo (Marca / Modello) ↕</th>
+              <th>Alimentazione &amp; Cambio</th>
+              <th>Segmento</th>
+              <th class="sortable" data-sort="status">Stato ↕</th>
+              <th class="sortable" data-sort="plate">Targa / Immatricolazione ↕</th>
+              <th class="sortable" data-sort="delivery">Previsione Consegna ↕</th>
+              <th class="sortable" data-sort="ref">Riferimento ↕</th>
+              <th>Azioni</th>
+            </tr>
+          </thead>
+          <tbody id="vehiclesTableBody">
+            <tr>
+              <td colspan="9" style="text-align:center;padding:34px 16px;color:#64748b;">
+                Nessun veicolo presente. Clicca su <strong>Carica File</strong> in alto a destra per importare i listini Arval, Ayvens o Leasys.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="pagination-bar" id="paginationBar">
+        <div id="pageInfo">Pagina 1 di 1</div>
+        <div class="page-btns">
+          <button type="button" class="btn btn-secondary" id="prevPageBtn">← Precedente</button>
+          <button type="button" class="btn btn-secondary" id="nextPageBtn">Successiva →</button>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Vehicle Detail Modal -->
+  <div class="modal-backdrop hidden" id="detailModal">
+    <div class="modal-card">
+      <div class="modal-top">
+        <div>
+          <div style="font-size:12px;font-weight:800;color:#2563eb;text-transform:uppercase;" id="modalProviderTag"></div>
+          <h3 style="font-size:18px;font-weight:900;color:#0f172a;margin-top:2px;" id="modalTitle"></h3>
+          <div style="font-size:13px;color:#475569;margin-top:2px;" id="modalSubtitle"></div>
+        </div>
+        <button type="button" class="btn btn-secondary" id="closeModalBtn">Chiudi ✕</button>
+      </div>
+      <div class="detail-grid" id="modalDetailsGrid"></div>
+      <div id="modalGroupSection" class="hidden">
+        <div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:8px;">Unità incluse in questa configurazione</div>
+        <div class="table-wrap">
+          <table class="data-table" style="min-width:640px;">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Colore</th>
+                <th>Stato</th>
+                <th>Immatricolazione</th>
+                <th>Previsione Consegna</th>
+                <th>Riferimento</th>
+                <th>Scheda</th>
+              </tr>
+            </thead>
+            <tbody id="modalGroupTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const STORAGE_KEY = "nlt_stock_finder_v5";
+      const GITHUB_TOKEN_KEY = "nlt_github_pat_v1";
+      const GITHUB_OWNER = "Sear333";
+      const GITHUB_REPO = "Stock-Finder-NLT";
+      const GITHUB_FILE_PATH = "stock_data.json";
+      const GITHUB_BRANCH = "main";
+      const PAGE_SIZE = 40;
+
+      const state = {
+        providers: {
+          Arval: { vehicles: [], fileName: "", updatedAt: "" },
+          Ayvens: { vehicles: [], fileName: "", updatedAt: "" },
+          Leasys: { vehicles: [], fileName: "", updatedAt: "" }
+        },
+        filteredVehicles: [],
+        groupedItems: [],
+        expandedGroups: new Set(),
+        page: 1,
+        sort: { field: "model", dir: "asc" },
+        filters: {
+          search: "",
+          provider: "ALL",
+          status: "ALL",
+          category: "ALL",
+          plate: "ALL",
+          brand: "ALL",
+          fuel: "ALL",
+          transmission: "ALL",
+          neopatentati: "ALL"
+        }
+      };
+
+      /* ---------- Utility Functions ---------- */
+      function cleanStr(val) {
+        if (val === null || val === undefined) return "";
+        return String(val).replace(/\s+/g, " ").trim();
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function parseDateOrSerial(rawVal) {
+        if (rawVal === null || rawVal === undefined || rawVal === "") return null;
+        if (rawVal instanceof Date && !isNaN(rawVal.getTime())) {
+          return new Date(rawVal.getFullYear(), rawVal.getMonth(), rawVal.getDate());
+        }
+        if (typeof rawVal === "number" && rawVal > 30000 && rawVal < 80000) {
+          const utcDays = Math.floor(rawVal - 25569);
+          const d = new Date(utcDays * 86400 * 1000);
+          if (!isNaN(d.getTime())) {
+            return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+          }
+        }
+        const s = cleanStr(rawVal);
+        if (!s || s === "-" || s === "0" || s.toUpperCase() === "N/D") return null;
+        if (/^\d{5}$/.test(s)) {
+          const num = parseInt(s, 10);
+          if (num > 30000 && num < 80000) return parseDateOrSerial(num);
+        }
+        // YYYY-MM-DD o YYYY/MM/DD
+        const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+        if (iso) {
+          return new Date(parseInt(iso[1], 10), parseInt(iso[2], 10) - 1, parseInt(iso[3], 10));
+        }
+        // DD/MM/YYYY o DD-MM-YYYY
+        const it = s.match(/^(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+        if (it) {
+          return new Date(parseInt(it[3], 10), parseInt(it[2], 10) - 1, parseInt(it[1], 10));
+        }
+        return null;
+      }
+
+      function formatDeliveryDateVsToday(rawVal) {
+        const d = parseDateOrSerial(rawVal);
+        if (!d || isNaN(d.getTime())) {
+          const fallback = cleanStr(rawVal);
+          return fallback && fallback !== "-" && fallback.toUpperCase() !== "N/D" ? fallback : "Da definire";
+        }
+        const now = new Date();
+        const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        if (d.getTime() < today.getTime()) {
+          return "Pronta Consegna";
+        }
+        const dd = String(d.getDate()).padStart(2, "0");
+        const mm = String(d.getMonth() + 1).padStart(2, "0");
+        const yyyy = d.getFullYear();
+        return `${dd}/${mm}/${yyyy}`;
+      }
+
+      function formatLeasysWeeks(rawVal) {
+        const s = cleanStr(rawVal);
+        if (!s || s === "-" || s.toUpperCase() === "N/D") return "Da definire";
+        const numMatch = s.match(/(\d+(?:[.,]\d+)?)/);
+        if (numMatch) {
+          const n = parseFloat(numMatch[1].replace(",", "."));
+          if (n === 0) return "Pronta Consegna";
+          if (n === 1) return "1 Settimana";
+          return `${numMatch[1].replace(".", ",")} Settimane`;
+        }
+        return s;
+      }
+
+      function parsePrice(val) {
+        if (val === null || val === undefined || val === "") return null;
+        if (typeof val === "number") return isFinite(val) && val > 0 ? Math.round(val) : null;
+        let s = String(val).replace(/[€\s]/g, "").trim();
+        if (!s) return null;
+        if (s.includes(",") && s.includes(".")) {
+          if (s.lastIndexOf(",") > s.lastIndexOf(".")) {
+            s = s.replace(/\./g, "").replace(",", ".");
+          } else {
+            s = s.replace(/,/g, "");
+          }
+        } else if (s.includes(",")) {
+          const parts = s.split(",");
+          s = parts[1] && parts[1].length === 3 ? s.replace(/,/g, "") : s.replace(",", ".");
+        } else if (s.includes(".")) {
+          const parts = s.split(".");
+          if (parts[1] && parts[1].length === 3) s = s.replace(/\./g, "");
+        }
+        const n = parseFloat(s);
+        return isFinite(n) && n > 0 ? Math.round(n) : null;
+      }
+
+      function getRowValByKeywords(row, keywords) {
+        if (!row || typeof row !== "object") return "";
+        const entries = Object.entries(row);
+        for (const kw of keywords) {
+          const target = kw.toUpperCase().trim();
+          for (const [k, v] of entries) {
+            if (cleanStr(k).toUpperCase() === target) {
+              const val = cleanStr(v);
+              if (val) return val;
+            }
+          }
+        }
+        for (const kw of keywords) {
+          const target = kw.toUpperCase().trim();
+          if (target.length < 3) continue;
+          for (const [k, v] of entries) {
+            if (cleanStr(k).toUpperCase().includes(target)) {
+              const val = cleanStr(v);
+              if (val) return val;
+            }
+          }
+        }
+        return "";
+      }
+
+      function getRawRowValByKeywords(row, keywords) {
+        if (!row || typeof row !== "object") return "";
+        const entries = Object.entries(row);
+        for (const kw of keywords) {
+          const target = kw.toUpperCase().trim();
+          for (const [k, v] of entries) {
+            if (cleanStr(k).toUpperCase() === target && cleanStr(v) !== "") {
+              return v;
+            }
+          }
+        }
+        for (const kw of keywords) {
+          const target = kw.toUpperCase().trim();
+          if (target.length < 3) continue;
+          for (const [k, v] of entries) {
+            if (cleanStr(k).toUpperCase().includes(target) && cleanStr(v) !== "") {
+              return v;
+            }
+          }
+        }
+        return "";
+      }
+
+      function normalizeFuel(rawFuel, versionText, brand = "", model = "") {
+        const txt = `${cleanStr(rawFuel)} ${cleanStr(brand)} ${cleanStr(model)} ${cleanStr(versionText)}`.toUpperCase();
+        if (!txt) return "N/D";
+        if (txt.includes("PLUG-IN") || txt.includes("PLUG IN") || txt.includes("PHEV")) return "Ibrido Plug-in";
+        if (txt.includes("ELETTR") || txt.includes("BEV") || txt.includes("FULL ELECTRIC") || txt.includes("100% ELETTR") || /\bEV\b/.test(txt)) return "Elettrico";
+        if (txt.includes("MILD") || txt.includes("MHEV") || txt.includes("FULL HYBRID") || txt.includes("HEV") || txt.includes("IBRID") || txt.includes("HYBRID") || txt.includes("E-TECH") || txt.includes("E-POWER")) return "Ibrido";
+        if (txt.includes("GPL") || txt.includes("LPG") || txt.includes("ECO-G")) return "GPL";
+        if (txt.includes("METANO") || txt.includes("CNG")) return "Metano";
+        if (
+          txt.includes("DIESEL") || txt.includes("GASOLIO") || txt.includes("TURBODIESEL") ||
+          /\bTD\b/.test(txt) || /\bJTD[M]?\b/.test(txt) || txt.includes("TDI") ||
+          txt.includes("HDI") || txt.includes("BLUEHDI") || txt.includes("MULTIJET") ||
+          txt.includes("MJT") || txt.includes("DCI") || txt.includes("CDTI") ||
+          txt.includes("TDCI") || txt.includes("CRDI") || /\b\d{3}D\b/.test(txt)
+        ) return "Diesel";
+        if (
+          txt.includes("BENZINA") || txt.includes("PETROL") || txt.includes("TSI") ||
+          txt.includes("TFSI") || txt.includes("PURETECH") || txt.includes("TCE") ||
+          txt.includes("FIREFLY") || txt.includes("GSE") || txt.includes("ECOBOOST") ||
+          txt.includes("VTI") || txt.includes("MPI") || txt.includes("T-JET") ||
+          txt.includes("MULTIAIR") || /\bTB\b/.test(txt) || /\bV6\b/.test(txt) ||
+          /\bV8\b/.test(txt) || txt.includes("QUADRIFOGLIO") || /\b\d{3}I\b/.test(txt)
+        ) return "Benzina";
+        const cleanedRaw = cleanStr(rawFuel);
+        if (cleanedRaw && cleanedRaw !== "-" && cleanedRaw.toUpperCase() !== "N/D") return cleanedRaw;
+        return "N/D";
+      }
+
+      function normalizeTransmission(rawTrans, versionText, fuelNorm, brand, model) {
+        const explicit = cleanStr(rawTrans).toUpperCase();
+        const full = `${cleanStr(brand)} ${cleanStr(model)} ${cleanStr(versionText)}`.toUpperCase();
+        const f = cleanStr(fuelNorm);
+
+        // Regola assoluta: tutte le vetture Elettriche e Ibride Plug-in (PHEV) sono sempre Automatiche
+        if (
+          f === "Elettrico" ||
+          f === "Ibrido Plug-in" ||
+          full.includes("PLUG-IN") ||
+          full.includes("PLUG IN") ||
+          full.includes("PHEV")
+        ) {
+          return "Automatico";
+        }
+
+        const autoPatterns = [
+          /\bAT\d*\b/, /\bAUT\.?\b/, /\bAUTOMATICO\b/, /\bAUTOMATIC\b/,
+          /\bDSG\b/, /\bDCT\d*\b/, /\bE-DCT\d*\b/, /\bEDCT\d*\b/, /\bDDCT\b/,
+          /\bDC\b(?:\s|$|\))/, /\bE-DC\b(?:\s|$|\))/, /\bEDC\b(?:\s|$|\))/,
+          /\bS[\s-]?TRONIC\b/, /\bSTRONIC\b/, /\bTIPTRONIC\b/, /\bMULTITRONIC\b/,
+          /\bSTEPTRONIC\b/, /\b7G[\s-]?DCT\b/, /\b8G[\s-]?DCT\b/, /\b9G[\s-]?TRONIC\b/, /\b7G[\s-]?TRONIC\b/,
+          /\bEAT\d*\b/, /\bE-CVT\b/, /\bECVT\b/, /\bCVT\b/, /\bMULTIDRIVE\b/,
+          /\bEDC\d*\b/, /\bPOWERSHIFT\b/, /\bGEARTRONIC\b/, /\bTCT\d*\b/, /\bQ-TRONIC\b/,
+          /\bXTRONIC\b/, /\bLINEATRONIC\b/, /\bSPEEDSHIFT\b/, /\bPDK\b/, /\bDIRECT[\s-]?SHIFT\b/
+        ];
+        if (autoPatterns.some((rx) => rx.test(full))) return "Automatico";
+
+        if (explicit) {
+          if (explicit.includes("AUTOM") || explicit === "A" || explicit === "AT" || explicit.includes("DSG") || explicit.includes("DCT") || explicit === "DC" || explicit.includes("CVT") || explicit.includes("TRONIC") || explicit.includes("EAT") || explicit.includes("TCT")) return "Automatico";
+          if (explicit.includes("MANU") || explicit === "M" || explicit === "MT") return "Manuale";
+        }
+
+        if (f === "Ibrido" && /\b(FULL HYBRID|HEV|E-TECH|E-POWER|TONALE|FORMENTOR|COMPASS|RENEGADE|AVENGER|RAV4|YARIS|COROLLA|C-HR|KUGA|AUSTRAL|QASHQAI|TUCSON|SPORTAGE|NIRO|2008|3008|5008|C5 AIRCROSS|JR|JUNIOR)\b/.test(full)) {
+          return "Automatico";
+        }
+        if (!full.trim() && f === "N/D") return "N/D";
+        return "Manuale";
+      }
+
+      function normalizeCategory(rawCat, segment, model, version) {
+        const text = `${cleanStr(rawCat)} ${cleanStr(segment)} ${cleanStr(model)} ${cleanStr(version)}`.toUpperCase();
+        const isN1 = /\bN1\b/.test(text) || text.includes("OMOLOGAZIONE N1") || text.includes("AUTOCARRO");
+        const furgoniRegexes = [
+          /\bLCV\b/, /FURGON/, /\bCARGO\b/, /\bVAN\b/, /\bBOX\b/,
+          /\bDUCATO\b/, /\bSCUDO\b/, /\bFIORINO\b/, /\bJUMPER\b/, /\bJUMPY\b/,
+          /\bPARTNER\b/, /\bEXPERT\b/, /\bBOXER\b/, /\bTRANSIT\b/, /\bTRAFIC\b/,
+          /\bMASTER\b/, /\bDAILY\b/, /\bSPRINTER\b/, /\bVITO\b/, /\bCITAN\b/,
+          /\bCRAFTER\b/, /\bTRANSPORTER\b/, /\bMOVANO\b/, /\bVIVARO\b/, /\bPROACE\b/,
+          /\bTALENTO\b/, /\bNV200\b/, /\bNV300\b/, /\bNV400\b/, /\bTOWNSTAR\b/,
+          /\bINTERSTAR\b/, /\bPRIMASTAR\b/,
+          /\b(DOBLO|DOBLÒ|BERLINGO|KANGOO|CADDY|COMBO|EXPRESS)\b(?!.*(COMBI|M1|PASSEGGERI|MULTISPACE|LIFE|5\s*POSTI|7\s*POSTI|SPORT\s*UTILITY|SUV))/
+        ];
+        const isPassengerBody = /\b(SUV|SPORT UTILITY|BERLINA|STATION WAGON|SW|COUPE|COUPÉ|CABRIO|MONOVOLUME|COMBI M1|PASSEGGERI M1)\b/.test(text);
+        const isVan = !isPassengerBody && furgoniRegexes.some((rx) => rx.test(text));
+        if (isVan) {
+          return { category: "Furgoni", omologazioneN1: false, displaySegment: "Furgoni" };
+        }
+        if (isN1) {
+          return { category: "Auto", omologazioneN1: true, displaySegment: "Auto Omologate N1" };
+        }
+        return { category: "Auto", omologazioneN1: false, displaySegment: "Auto" };
+      }
+
+      function getCleanSegmentLabel(v) {
+        if (!v) return "Auto";
+        if (v.category === "Furgoni") return "Furgoni";
+        if (v.omologazioneN1) return "Auto Omologate N1";
+        return "Auto";
+      }
+
+      function detectPlateStatus(targaVal, immDateVal, statusNoteVal) {
+        const targa = cleanStr(targaVal).toUpperCase();
+        const imm = cleanStr(immDateVal);
+        const note = cleanStr(statusNoteVal).toUpperCase();
+        const hasValidTarga = targa && targa !== "N/D" && targa !== "NO" && targa !== "DA IMMATRICOLARE" && targa !== "-" && targa !== "0" && targa.length >= 5;
+        const hasValidDate = imm && imm !== "N/D" && imm !== "-" && imm !== "0";
+        const noteTargata = note.includes("TARGATO") || note.includes("TARGATA") || note.includes("IMMATRICOLAT");
+        const isTargata = Boolean(hasValidTarga || hasValidDate || (noteTargata && !note.includes("NON TARGAT") && !note.includes("DA IMMATRICOL")));
+        return { isTargata, targa, immDate: imm };
+      }
+
+      /* ---------- Sheet Header Detection ---------- */
+      function extractRowsWithSmartHeader(sheet) {
+        const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: "" });
+        if (!matrix || matrix.length === 0) return [];
+
+        const headerMarkers = [
+          "ORDERID", "ORDER ID", "MARCA", "MODELLO", "BRAND", "MAKE", "MODEL",
+          "VEHICLEID", "VEHICLE ID", "ORDINE", "ID VEICOLO", "VERSIONE", "ALIMENTAZIONE", "TARGA"
+        ];
+
+        let headerRowIdx = 0;
+        let bestScore = -1;
+        const scanLimit = Math.min(25, matrix.length);
+        for (let r = 0; r < scanLimit; r++) {
+          const rowArr = matrix[r];
+          if (!Array.isArray(rowArr)) continue;
+          let score = 0;
+          for (const cell of rowArr) {
+            const c = cleanStr(cell).toUpperCase();
+            if (!c) continue;
+            if (headerMarkers.some((m) => c === m || c.includes(m))) score++;
+          }
+          if (score > bestScore) {
+            bestScore = score;
+            headerRowIdx = r;
+          }
+        }
+
+        const rawHeaders = matrix[headerRowIdx].map((h, i) => cleanStr(h) || `COL_${i}`);
+        const seen = {};
+        const headers = rawHeaders.map((h) => {
+          if (!seen[h]) {
+            seen[h] = 1;
+            return h;
+          }
+          seen[h]++;
+          return `${h}_${seen[h]}`;
+        });
+
+        const out = [];
+        for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+          const rowArr = matrix[r];
+          if (!Array.isArray(rowArr)) continue;
+          const obj = {};
+          let hasData = false;
+          for (let c = 0; c < headers.length; c++) {
+            const val = rowArr[c] !== undefined && rowArr[c] !== null ? rowArr[c] : "";
+            if (cleanStr(val) !== "") hasData = true;
+            obj[headers[c]] = val;
+          }
+          if (hasData) out.push(obj);
+        }
+        return out;
+      }
+
+      /* ---------- Provider Parsers ---------- */
+      function parseArvalRows(rows) {
+        const results = [];
+        rows.forEach((row, idx) => {
+          const brand = cleanStr(getRowValByKeywords(row, ["Marca", "Brand"])).toUpperCase();
+          const model = cleanStr(getRowValByKeywords(row, ["Modello", "Model"]));
+          if (!brand && !model) return;
+
+          const version = cleanStr(getRowValByKeywords(row, ["Versione", "Allestimento", "Version"]));
+          const fuelRaw = getRowValByKeywords(row, ["Alimentazione", "Carburante", "Fuel"]);
+          const transRaw = getRowValByKeywords(row, ["Cambio", "Trasmissione"]);
+          const segment = cleanStr(getRowValByKeywords(row, ["Segmento", "Carrozzeria", "Tipo Veicolo"])) || "Auto";
+          const catRaw = getRowValByKeywords(row, ["Categoria", "Tipologia", "Omologazione"]);
+
+          const rawStato = cleanStr(getRowValByKeywords(row, ["Stato", "Disponibilita", "Disponibilità", "Stato Ordine"])).toUpperCase();
+          const status = rawStato.includes("OPZION") || rawStato.includes("RISERV") || rawStato.includes("BLOCC") || rawStato.includes("TRATTAT")
+            ? "Opzionata"
+            : "Libera";
+
+          const targaVal = getRowValByKeywords(row, ["Targa", "Plate"]);
+          const immVal = getRowValByKeywords(row, ["Data Immatricolazione", "Immatricolazione", "Data Targa"]);
+          const plateInfo = detectPlateStatus(targaVal, immVal, rawStato);
+
+          const neoRaw = cleanStr(getRowValByKeywords(row, ["NeoPatentati", "Neopatentati"])).toUpperCase();
+          const neopatentati = neoRaw === "SI" || neoRaw === "SÌ" || neoRaw === "YES" || neoRaw === "1";
+
+          const refId = getRowValByKeywords(row, [
+            "OrderId", "Order Id", "Rif. Univoco", "Rif Univoco", "Riferimento Univoco",
+            "Codice Ordine", "Id Ordine", "Riferimento", "Ordine", "ID"
+          ]) || `ARV-${idx + 1}`;
+
+          const rawDelivery = getRawRowValByKeywords(row, [
+            "Data messa a disposizione", "Data Messa a Disposizione", "Messa a disposizione"
+          ]);
+          const deliveryForecast = formatDeliveryDateVsToday(rawDelivery);
+
+          const color = cleanStr(getRowValByKeywords(row, ["Colore", "Colore Esterno"])) || "N/D";
+          const campaign = cleanStr(getRowValByKeywords(row, ["Campagna", "Promo", "Offerta"]));
+          const listPrice = parsePrice(getRowValByKeywords(row, ["Listino", "Prezzo Listino", "Prezzo"]));
+
+          const fuel = normalizeFuel(fuelRaw, version, brand, model);
+          const transmission = normalizeTransmission(transRaw, version, fuel, brand, model);
+          const catInfo = normalizeCategory(catRaw, segment, model, version);
+
+          results.push({
+            id: `ARV_${refId}_${idx}`,
+            provider: "Arval",
+            brand: brand || "N/D",
+            model: model || "N/D",
+            version,
+            fuel,
+            transmission,
+            segment: catInfo.displaySegment,
+            category: catInfo.category,
+            omologazioneN1: catInfo.omologazioneN1,
+            status,
+            isTargata: plateInfo.isTargata,
+            targa: plateInfo.targa,
+            immDate: plateInfo.immDate,
+            deliveryForecast,
+            color,
+            campaign,
+            neopatentati,
+            listPrice,
+            refId
+          });
+        });
+        return results;
+      }
+
+      function parseAyvensRows(rows) {
+        const results = [];
+        rows.forEach((row, idx) => {
+          const brand = cleanStr(getRowValByKeywords(row, ["make", "brand", "marca"])).toUpperCase();
+          const model = cleanStr(getRowValByKeywords(row, ["model", "modello"]));
+          if (!brand && !model) return;
+
+          const version = cleanStr(getRowValByKeywords(row, ["version", "trim", "versione", "description"]));
+          const fuelRaw = getRowValByKeywords(row, ["fuel", "fueltype", "alimentazione"]);
+          const transRaw = getRowValByKeywords(row, ["transmission", "gearbox", "cambio"]);
+          const bodyRaw = cleanStr(getRowValByKeywords(row, ["bodytype", "segment", "segmento", "vehicletype"])) || "Auto";
+
+          const rawStatus = cleanStr(getRowValByKeywords(row, ["status", "availability", "stato", "stockstatus"])).toUpperCase();
+          const status = rawStatus.includes("OPTION") || rawStatus.includes("OPZION") || rawStatus.includes("RESERV") || rawStatus.includes("BOOKED") || rawStatus.includes("HOLD")
+            ? "Opzionata"
+            : "Libera";
+
+          const plateVal = getRowValByKeywords(row, ["registrationnumber", "licenseplate", "plate", "targa"]);
+          const regDateVal = getRowValByKeywords(row, ["registrationdate", "firstregistrationdate", "dataimmatricolazione"]);
+          const plateInfo = detectPlateStatus(plateVal, regDateVal, rawStatus);
+
+          const refId = getRowValByKeywords(row, ["vehicleid", "id", "ordernumber", "chassis", "vin", "riferimento"]) || `AYV-${idx + 1}`;
+
+          const rawDelivery = getRawRowValByKeywords(row, [
+            "estimateddeliverydate"
+          ]);
+          const deliveryForecast = formatDeliveryDateVsToday(rawDelivery);
+
+          const color = cleanStr(getRowValByKeywords(row, ["color", "colour", "exteriorcolor", "colore"])) || "N/D";
+          const campaign = cleanStr(getRowValByKeywords(row, ["campaign", "channel", "campagna", "promo"]));
+          const listPrice = parsePrice(getRowValByKeywords(row, ["listprice", "price", "grossprice", "listino"]));
+
+          const neoRaw = cleanStr(getRowValByKeywords(row, ["novicedriver", "neopatentati"])).toUpperCase();
+          const neopatentati = neoRaw === "YES" || neoRaw === "SI" || neoRaw === "SÌ" || neoRaw === "TRUE" || neoRaw === "1";
+
+          const fuel = normalizeFuel(fuelRaw, version, brand, model);
+          const transmission = normalizeTransmission(transRaw, version, fuel, brand, model);
+          const catInfo = normalizeCategory(bodyRaw, bodyRaw, model, version);
+
+          results.push({
+            id: `AYV_${refId}_${idx}`,
+            provider: "Ayvens",
+            brand: brand || "N/D",
+            model: model || "N/D",
+            version,
+            fuel,
+            transmission,
+            segment: catInfo.displaySegment,
+            category: catInfo.category,
+            omologazioneN1: catInfo.omologazioneN1,
+            status,
+            isTargata: plateInfo.isTargata,
+            targa: plateInfo.targa,
+            immDate: plateInfo.immDate,
+            deliveryForecast,
+            color,
+            campaign,
+            neopatentati,
+            listPrice,
+            refId
+          });
+        });
+        return results;
+      }
+
+      function parseLeasysRows(rows) {
+        const results = [];
+        rows.forEach((row, idx) => {
+          const brand = cleanStr(getRowValByKeywords(row, ["MARCA", "DESCRIZIONE MARCA", "COSTRUTTORE", "BRAND"])).toUpperCase();
+          const model = cleanStr(getRowValByKeywords(row, ["MODELLO", "DESCRIZIONE MODELLO", "GAMMA", "FAMIGLIA", "MODEL"]));
+          if (!brand && !model) return;
+
+          const version = cleanStr(getRowValByKeywords(row, ["VERSIONE", "DESCRIZIONE VERSIONE", "ALLESTIMENTO", "VERSION"]));
+          const fuelRaw = getRowValByKeywords(row, ["ALIMENTAZIONE", "DESCRIZIONE ALIMENTAZIONE", "CARBURANTE", "FUEL"]);
+          const transRaw = getRowValByKeywords(row, ["CAMBIO", "DESCRIZIONE CAMBIO", "TRASMISSIONE"]);
+          const segment = cleanStr(getRowValByKeywords(row, ["SEGMENTO", "CARROZZERIA", "TIPOLOGIA", "CATEGORIA"])) || "Auto";
+          const catRaw = getRowValByKeywords(row, ["CATEGORIA", "OMOLOGAZIONE", "TIPO VEICOLO", "USO"]);
+
+          const rawStato = cleanStr(getRowValByKeywords(row, [
+            "STATO", "STATO ORDINE", "STATO VEICOLO", "DISPONIBILITA", "DISPONIBILITÀ", "TRATTATIVA", "STATO TRATTATIVA"
+          ])).toUpperCase();
+
+          const isOpzionata = rawStato.includes("TRATTATIVA") || rawStato.includes("OPZION") || rawStato.includes("RISERV") || rawStato.includes("BLOCC") || rawStato.includes("ASSEGN");
+          const status = isOpzionata ? "Opzionata" : "Libera";
+
+          const targaVal = getRowValByKeywords(row, ["TARGA", "NUMERO TARGA", "PLATE"]);
+          const immVal = getRowValByKeywords(row, ["DATA IMMATRICOLAZIONE", "DATA TARGA", "IMMATRICOLAZIONE"]);
+          const noteStock = getRowValByKeywords(row, ["UBICAZIONE", "STATO STOCK", "NOTE", "CANALE"]);
+          const plateInfo = detectPlateStatus(targaVal, immVal, `${rawStato} ${noteStock}`);
+
+          // Estrazione prioritaria ID Veicolo / Ordine per Leasys
+          const refId = getRowValByKeywords(row, [
+            "ID VEICOLO", "ID_VEICOLO", "CODICE VEICOLO", "ID", "ORDINE",
+            "NUMERO ORDINE", "NUM. ORDINE", "CODICE ORDINE", "TELAIO", "RIFERIMENTO"
+          ]) || `LEA-${idx + 1}`;
+
+          const rawDelivery = getRawRowValByKeywords(row, [
+            "TEMPI DI CONSEGNA (SETTIMANE)", "TEMPI DI CONSEGNA", "SETTIMANE CONSEGNA",
+            "CONSEGNA", "PREVISIONE CONSEGNA"
+          ]);
+          const deliveryForecast = formatLeasysWeeks(rawDelivery);
+
+          const color = cleanStr(getRowValByKeywords(row, ["COLORE", "DESCRIZIONE COLORE", "COLORE ESTERNO"])) || "N/D";
+          const campaign = cleanStr(getRowValByKeywords(row, ["CAMPAGNA", "PROMO", "OFFERTA", "CANALE"]));
+          const listPrice = parsePrice(getRowValByKeywords(row, ["LISTINO", "PREZZO LISTINO", "PREZZO"]));
+
+          const neoRaw = cleanStr(getRowValByKeywords(row, ["NEOPATENTATI", "IDONEO NEOPATENTATI"])).toUpperCase();
+          const neopatentati = neoRaw === "SI" || neoRaw === "SÌ" || neoRaw === "YES" || neoRaw === "1";
+
+          const fuel = normalizeFuel(fuelRaw, version, brand, model);
+          const transmission = normalizeTransmission(transRaw, version, fuel, brand, model);
+          const catInfo = normalizeCategory(catRaw, segment, model, version);
+
+          results.push({
+            id: `LEA_${refId}_${idx}`,
+            provider: "Leasys",
+            brand: brand || "N/D",
+            model: model || "N/D",
+            version,
+            fuel,
+            transmission,
+            segment: catInfo.displaySegment,
+            category: catInfo.category,
+            omologazioneN1: catInfo.omologazioneN1,
+            status,
+            isTargata: plateInfo.isTargata,
+            targa: plateInfo.targa,
+            immDate: plateInfo.immDate,
+            deliveryForecast,
+            color,
+            campaign,
+            neopatentati,
+            listPrice,
+            refId
+          });
+        });
+        return results;
+      }
+
+      function detectProviderFromRows(rows, fileName) {
+        const fn = cleanStr(fileName).toUpperCase();
+        if (fn.includes("ARVAL")) return "Arval";
+        if (fn.includes("AYVENS") || fn.includes("ALD") || fn.includes("LEASEPLAN")) return "Ayvens";
+        if (fn.includes("LEASYS")) return "Leasys";
+
+        if (!rows || rows.length === 0) return null;
+        const keys = Object.keys(rows[0]).map((k) => cleanStr(k).toUpperCase());
+        if (keys.some((k) => k === "VEHICLEID" || k === "ESTIMATEDDELIVERYDATE" || k === "MAKE")) return "Ayvens";
+        if (keys.some((k) => k === "ORDERID" || k.includes("MESSA A DISPOSIZIONE"))) return "Arval";
+        if (keys.some((k) => k.includes("TEMPI DI CONSEGNA") || k === "ID VEICOLO" || k === "DESCRIZIONE MARCA")) return "Leasys";
+        return null;
+      }
+
+      async function handleFilesUpload(fileList) {
+        if (!fileList || fileList.length === 0) return;
+        hideAlert();
+
+        const files = Array.from(fileList);
+        const errors = [];
+
+        for (const file of files) {
+          try {
+            const buffer = await file.arrayBuffer();
+            const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+            const sheetNames = workbook.SheetNames || [];
+            if (sheetNames.length === 0) {
+              errors.push(`${file.name}: nessun foglio trovato.`);
+              continue;
+            }
+
+            // Priorità ai fogli dati (es. "estrazione", "stock") nei file multi-foglio
+            const prioritizedSheets = [...sheetNames].sort((a, b) => {
+              const ua = a.toUpperCase();
+              const ub = b.toUpperCase();
+              const scoreA = (ua.includes("ESTRAZ") || ua.includes("STOCK") || ua.includes("DATI")) ? 0 : 1;
+              const scoreB = (ub.includes("ESTRAZ") || ub.includes("STOCK") || ub.includes("DATI")) ? 0 : 1;
+              return scoreA - scoreB;
+            });
+
+            let bestRows = [];
+            let detectedProvider = null;
+
+            for (const sName of prioritizedSheets) {
+              const rows = extractRowsWithSmartHeader(workbook.Sheets[sName]);
+              if (rows.length > 0) {
+                const prov = detectProviderFromRows(rows, file.name);
+                if (prov) {
+                  bestRows = rows;
+                  detectedProvider = prov;
+                  break;
+                }
+                if (bestRows.length === 0) bestRows = rows;
+              }
+            }
+
+            if (!detectedProvider) {
+              detectedProvider = detectProviderFromRows(bestRows, file.name);
+            }
+
+            if (!detectedProvider) {
+              errors.push(`${file.name}: impossibile riconoscere il noleggiatore (rinomina il file includendo Arval, Ayvens o Leasys).`);
+              continue;
+            }
+
+            let parsedVehicles = [];
+            if (detectedProvider === "Arval") parsedVehicles = parseArvalRows(bestRows);
+            else if (detectedProvider === "Ayvens") parsedVehicles = parseAyvensRows(bestRows);
+            else if (detectedProvider === "Leasys") parsedVehicles = parseLeasysRows(bestRows);
+
+            if (parsedVehicles.length === 0) {
+              errors.push(`${file.name} (${detectedProvider}): nessuna vettura valida estratta.`);
+              continue;
+            }
+
+            state.providers[detectedProvider] = {
+              vehicles: parsedVehicles,
+              fileName: file.name,
+              updatedAt: new Date().toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
+            };
+          } catch (err) {
+            console.error(err);
+            errors.push(`${file.name}: errore lettura (${err.message})`);
+          }
+        }
+
+        saveToStorage();
+        updateProviderCards();
+        populateDynamicFilterOptions();
+        applyFiltersAndRender();
+
+        if (errors.length > 0) {
+          showAlert(errors.join(" | "));
+        }
+
+        // Pubblicazione automatica immediata se il token agente è configurato
+        const savedToken = cleanStr(localStorage.getItem(GITHUB_TOKEN_KEY));
+        if (savedToken && getAllVehicles().length > 0) {
+          await publishStockToGithub();
+        }
+      }
+
+      /* ---------- Storage & GitHub Cloud Sync ---------- */
+      function normalizeLoadedProviders(parsed) {
+        if (!parsed || typeof parsed !== "object") return false;
+        let hasAny = false;
+        ["Arval", "Ayvens", "Leasys"].forEach((prov) => {
+          if (parsed[prov] && Array.isArray(parsed[prov].vehicles)) {
+            const normalizedList = parsed[prov].vehicles.map((v) => {
+              const catInfo = normalizeCategory(v.category, v.segment, v.model, v.version);
+              const fuelNorm = normalizeFuel(v.fuel, v.version, v.brand, v.model);
+              const transNorm = normalizeTransmission(v.transmission, v.version, fuelNorm, v.brand, v.model);
+              return {
+                ...v,
+                fuel: fuelNorm,
+                transmission: transNorm,
+                category: catInfo.category,
+                omologazioneN1: catInfo.omologazioneN1,
+                segment: catInfo.displaySegment
+              };
+            });
+            if (normalizedList.length > 0) hasAny = true;
+            state.providers[prov] = {
+              vehicles: normalizedList,
+              fileName: parsed[prov].fileName || "",
+              updatedAt: parsed[prov].updatedAt || ""
+            };
+          }
+        });
+        return hasAny;
+      }
+
+      function saveToStorage() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state.providers));
+        } catch (e) {
+          console.warn("Spazio localStorage esaurito, dati mantenuti in memoria.", e);
+        }
+      }
+
+      function loadFromStorage() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          normalizeLoadedProviders(JSON.parse(raw));
+        } catch (e) {
+          console.warn("Impossibile leggere archivio locale:", e);
+        }
+      }
+
+      async function fetchOnlineStock(silent = true) {
+        const statusTxt = document.getElementById("archiveStatusText");
+        if (!silent) statusTxt.textContent = "Aggiornamento da cloud...";
+        const cacheBuster = `?t=${Date.now()}`;
+        const urls = [
+          `./${GITHUB_FILE_PATH}${cacheBuster}`,
+          `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${GITHUB_FILE_PATH}${cacheBuster}`
+        ];
+
+        for (const url of urls) {
+          try {
+            const resp = await fetch(url, { cache: "no-store" });
+            if (!resp.ok) continue;
+            const data = await resp.json();
+            const payload = data && data.providers ? data.providers : data;
+            if (normalizeLoadedProviders(payload)) {
+              saveToStorage();
+              updateProviderCards();
+              populateDynamicFilterOptions();
+              applyFiltersAndRender();
+              if (!silent) {
+                showPublishStatus("Stock sincronizzato con successo dall'archivio online.", true);
+              }
+              return true;
+            }
+          } catch (e) {
+            // Prova URL successivo
+          }
+        }
+        updateProviderCards();
+        if (!silent) {
+          showPublishStatus("Nessuno stock online pubblicato al momento (carica i file e clicca Pubblica Stock Online).", false);
+        }
+        return false;
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = "";
+        const chunkSize = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+        }
+        return btoa(binary);
+      }
+
+      function showPublishStatus(msg, isSuccess) {
+        const box = document.getElementById("publishStatusMsg");
+        if (!box) return;
+        box.textContent = msg;
+        box.style.background = isSuccess ? "#dcfce7" : "#fef2f2";
+        box.style.color = isSuccess ? "#166534" : "#991b1b";
+        box.style.border = isSuccess ? "1px solid #86efac" : "1px solid #fecaca";
+        box.classList.remove("hidden");
+      }
+
+      async function publishStockToGithub() {
+        const total = getAllVehicles().length;
+        if (total === 0) {
+          showPublishStatus("Carica prima almeno un file (Arval, Ayvens o Leasys) prima di pubblicare.", false);
+          return;
+        }
+
+        const token = cleanStr(localStorage.getItem(GITHUB_TOKEN_KEY));
+        if (!token) {
+          document.getElementById("githubTokenBox").classList.remove("hidden");
+          document.getElementById("githubTokenInput").focus();
+          showPublishStatus("Inserisci e salva prima il Token GitHub dell'agente.", false);
+          return;
+        }
+
+        const pubBtn = document.getElementById("publishGithubBtn");
+        const origLabel = pubBtn.textContent;
+        pubBtn.disabled = true;
+        pubBtn.textContent = "Pubblicazione in corso...";
+
+        try {
+          const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${GITHUB_FILE_PATH}`;
+          const headers = {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          };
+
+          // Verifica se stock_data.json esiste già per ottenere lo SHA
+          let existingSha = null;
+          const getResp = await fetch(`${apiUrl}?ref=${GITHUB_BRANCH}`, { headers });
+          if (getResp.ok) {
+            const existingFile = await getResp.json();
+            existingSha = existingFile.sha || null;
+          } else if (getResp.status === 401 || getResp.status === 403) {
+            throw new Error("Token GitHub non valido o senza permessi di scrittura sul repository.");
+          }
+
+          const payloadObj = {
+            publishedAt: new Date().toISOString(),
+            totalVehicles: total,
+            providers: state.providers
+          };
+          const contentBase64 = utf8ToBase64(JSON.stringify(payloadObj));
+
+          const putBody = {
+            message: `Aggiornamento stock NLT (${total} vetture) - ${new Date().toLocaleString("it-IT")}`,
+            content: contentBase64,
+            branch: GITHUB_BRANCH
+          };
+          if (existingSha) putBody.sha = existingSha;
+
+          const putResp = await fetch(apiUrl, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify(putBody)
+          });
+
+          if (!putResp.ok) {
+            const errData = await putResp.json().catch(() => ({}));
+            throw new Error(errData.message || `Errore GitHub (${putResp.status})`);
+          }
+
+          showPublishStatus(`Pubblicato con successo! Tutte le ${total.toLocaleString("it-IT")} vetture sono ora visibili online a chiunque apra il sito.`, true);
+        } catch (err) {
+          console.error(err);
+          showPublishStatus(`Errore pubblicazione: ${err.message}`, false);
+        } finally {
+          pubBtn.disabled = false;
+          pubBtn.textContent = origLabel;
+        }
+      }
+
+      /* ---------- Grouping & Filtering ---------- */
+      function getAllVehicles() {
+        return [
+          ...state.providers.Arval.vehicles,
+          ...state.providers.Ayvens.vehicles,
+          ...state.providers.Leasys.vehicles
+        ];
+      }
+
+      function buildGroupedVehicles(vehicles) {
+        const map = new Map();
+        vehicles.forEach((v) => {
+          const key = [
+            v.provider,
+            cleanStr(v.brand).toUpperCase(),
+            cleanStr(v.model).toUpperCase(),
+            cleanStr(v.version).toUpperCase(),
+            v.category,
+            v.omologazioneN1 ? "N1" : "M1"
+          ].join("||");
+
+          if (!map.has(key)) {
+            map.set(key, {
+              groupKey: key,
+              representative: v,
+              items: []
+            });
+          }
+          map.get(key).items.push(v);
+        });
+
+        const grouped = [];
+        map.forEach((entry) => {
+          const items = entry.items;
+          const rep = entry.representative;
+          const count = items.length;
+
+          const uniqueColors = [...new Set(items.map((i) => cleanStr(i.color)).filter((c) => c && c !== "N/D"))];
+          let colorSummary = "N/D";
+          if (uniqueColors.length === 1) colorSummary = uniqueColors[0];
+          else if (uniqueColors.length === 2) colorSummary = `${uniqueColors[0]} / ${uniqueColors[1]}`;
+          else if (uniqueColors.length > 2) colorSummary = `${uniqueColors.length} colori diversi`;
+
+          const uniqueDeliveries = [...new Set(items.map((i) => cleanStr(i.deliveryForecast)).filter((d) => d && d !== "Da definire"))];
+          let deliverySummary = "Da definire";
+          if (uniqueDeliveries.length === 1) deliverySummary = uniqueDeliveries[0];
+          else if (uniqueDeliveries.length === 2) deliverySummary = `${uniqueDeliveries[0]} / ${uniqueDeliveries[1]}`;
+          else if (uniqueDeliveries.length > 2) deliverySummary = `${uniqueDeliveries.length} date diverse`;
+
+          const libereCnt = items.filter((i) => i.status === "Libera").length;
+          const opzCnt = count - libereCnt;
+
+          const targateCnt = items.filter((i) => i.isTargata).length;
+          const nonTargateCnt = count - targateCnt;
+
+          grouped.push({
+            ...rep,
+            groupKey: entry.groupKey,
+            groupCount: count,
+            items,
+            colorSummary,
+            deliverySummary,
+            libereCnt,
+            opzCnt,
+            targateCnt,
+            nonTargateCnt
+          });
+        });
+
+        return grouped;
+      }
+
+      function applyFiltersAndRender() {
+        const all = getAllVehicles();
+        const f = state.filters;
+        const q = cleanStr(f.search).toLowerCase();
+
+        const filtered = all.filter((v) => {
+          if (f.provider !== "ALL" && v.provider !== f.provider) return false;
+          if (f.status !== "ALL" && v.status !== f.status) return false;
+          if (f.category === "Auto" && v.category !== "Auto") return false;
+          if (f.category === "Furgoni" && v.category !== "Furgoni") return false;
+          if (f.category === "Omologazione N1" && !v.omologazioneN1) return false;
+          if (f.plate === "TARGATA" && !v.isTargata) return false;
+          if (f.plate === "NON_TARGATA" && v.isTargata) return false;
+          if (f.brand !== "ALL" && v.brand !== f.brand) return false;
+          if (f.fuel !== "ALL" && v.fuel !== f.fuel) return false;
+          if (f.transmission !== "ALL" && v.transmission !== f.transmission) return false;
+          if (f.neopatentati === "SI" && !v.neopatentati) return false;
+
+          if (q) {
+            const hay = `${v.provider} ${v.brand} ${v.model} ${v.version} ${v.color} ${v.refId} ${v.deliveryForecast} ${v.segment} ${v.campaign}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        state.filteredVehicles = filtered;
+        const grouped = buildGroupedVehicles(filtered);
+
+        const dirMult = state.sort.dir === "asc" ? 1 : -1;
+        const field = state.sort.field;
+        grouped.sort((a, b) => {
+          if (field === "status") {
+            return String(a.status).localeCompare(String(b.status)) * dirMult;
+          }
+          if (field === "plate") {
+            return (Number(b.isTargata) - Number(a.isTargata)) * dirMult;
+          }
+          if (field === "delivery") {
+            const da = a.groupCount > 1 ? a.deliverySummary : (a.deliveryForecast || "");
+            const db = b.groupCount > 1 ? b.deliverySummary : (b.deliveryForecast || "");
+            return String(da).localeCompare(String(db)) * dirMult;
+          }
+          if (field === "ref") {
+            return String(a.refId || "").localeCompare(String(b.refId || "")) * dirMult;
+          }
+          const ma = `${a.brand} ${a.model} ${a.version}`;
+          const mb = `${b.brand} ${b.model} ${b.version}`;
+          return ma.localeCompare(mb) * dirMult;
+        });
+
+        state.groupedItems = grouped;
+        state.page = 1;
+        updateKPIs();
+        renderTablePage();
+      }
+
+      /* ---------- UI Updates ---------- */
+      function updateProviderCards() {
+        const total = getAllVehicles().length;
+        const dot = document.getElementById("archiveDot");
+        const statusTxt = document.getElementById("archiveStatusText");
+        if (total > 0) {
+          dot.classList.add("active");
+          statusTxt.textContent = `${total.toLocaleString("it-IT")} vetture in archivio`;
+        } else {
+          dot.classList.remove("active");
+          statusTxt.textContent = "Archivio vuoto";
+        }
+
+        [
+          { key: "Arval", badge: "arvalCountBadge", meta: "arvalMetaText" },
+          { key: "Ayvens", badge: "ayvensCountBadge", meta: "ayvensMetaText" },
+          { key: "Leasys", badge: "leasysCountBadge", meta: "leasysMetaText" }
+        ].forEach((p) => {
+          const info = state.providers[p.key];
+          const bEl = document.getElementById(p.badge);
+          const mEl = document.getElementById(p.meta);
+          if (info.vehicles.length > 0) {
+            bEl.textContent = `${info.vehicles.length} veicoli`;
+            bEl.classList.add("loaded");
+            mEl.textContent = `File: ${info.fileName} • ${info.updatedAt}`;
+          } else {
+            bEl.textContent = "Non caricato";
+            bEl.classList.remove("loaded");
+            mEl.textContent = "Nessun file caricato";
+          }
+        });
+      }
+
+      function populateDynamicFilterOptions() {
+        const all = getAllVehicles();
+        const brands = [...new Set(all.map((v) => v.brand).filter((b) => b && b !== "N/D"))].sort();
+        const fuels = [...new Set(all.map((v) => v.fuel).filter((f) => f && f !== "N/D"))].sort();
+
+        const brandSel = document.getElementById("filterBrand");
+        const currBrand = state.filters.brand;
+        brandSel.innerHTML = `<option value="ALL">Tutte le marche</option>` +
+          brands.map((b) => `<option value="${escapeHtml(b)}">${escapeHtml(b)}</option>`).join("");
+        brandSel.value = brands.includes(currBrand) ? currBrand : "ALL";
+
+        const fuelSel = document.getElementById("filterFuel");
+        const currFuel = state.filters.fuel;
+        fuelSel.innerHTML = `<option value="ALL">Tutte le alimentazioni</option>` +
+          fuels.map((f) => `<option value="${escapeHtml(f)}">${escapeHtml(f)}</option>`).join("");
+        fuelSel.value = fuels.includes(currFuel) ? currFuel : "ALL";
+      }
+
+      function updateKPIs() {
+        const all = getAllVehicles();
+        const filt = state.filteredVehicles;
+
+        document.getElementById("kpiFiltered").textContent = filt.length.toLocaleString("it-IT");
+        document.getElementById("kpiTotal").textContent = all.length.toLocaleString("it-IT");
+        document.getElementById("kpiGroupsCount").textContent = state.groupedItems.length.toLocaleString("it-IT");
+
+        const libere = filt.filter((v) => v.status === "Libera").length;
+        const opzionate = filt.filter((v) => v.status === "Opzionata").length;
+        const autoCnt = filt.filter((v) => v.category === "Auto").length;
+        const furgoniCnt = filt.filter((v) => v.category === "Furgoni").length;
+        const n1Cnt = filt.filter((v) => v.omologazioneN1).length;
+        const targateCnt = filt.filter((v) => v.isTargata).length;
+        const nonTargateCnt = filt.filter((v) => !v.isTargata).length;
+
+        document.getElementById("kpiChipLibere").textContent = `Libere: ${libere}`;
+        document.getElementById("kpiChipOpzionate").textContent = `Opzionate: ${opzionate}`;
+        document.getElementById("kpiChipAuto").textContent = `Auto: ${autoCnt}`;
+        document.getElementById("kpiChipFurgoni").textContent = `Furgoni: ${furgoniCnt}`;
+        document.getElementById("kpiChipN1").textContent = `Omolog. N1: ${n1Cnt}`;
+        document.getElementById("kpiChipTargate").textContent = `Targate: ${targateCnt}`;
+        document.getElementById("kpiChipNonTargate").textContent = `Non targate: ${nonTargateCnt}`;
+
+        document.getElementById("kpiArval").textContent = filt.filter((v) => v.provider === "Arval").length;
+        document.getElementById("kpiAyvens").textContent = filt.filter((v) => v.provider === "Ayvens").length;
+        document.getElementById("kpiLeasys").textContent = filt.filter((v) => v.provider === "Leasys").length;
+
+        document.getElementById("kpiChipLibere").classList.toggle("active", state.filters.status === "Libera");
+        document.getElementById("kpiChipOpzionate").classList.toggle("active", state.filters.status === "Opzionata");
+        document.getElementById("kpiChipAuto").classList.toggle("active", state.filters.category === "Auto");
+        document.getElementById("kpiChipFurgoni").classList.toggle("active", state.filters.category === "Furgoni");
+        document.getElementById("kpiChipN1").classList.toggle("active", state.filters.category === "Omologazione N1");
+        document.getElementById("kpiChipTargate").classList.toggle("active", state.filters.plate === "TARGATA");
+        document.getElementById("kpiChipNonTargate").classList.toggle("active", state.filters.plate === "NON_TARGATA");
+      }
+
+      function renderTablePage() {
+        const tbody = document.getElementById("vehiclesTableBody");
+        const groups = state.groupedItems;
+        const totalGroups = groups.length;
+        const totalPages = Math.max(1, Math.ceil(totalGroups / PAGE_SIZE));
+        if (state.page > totalPages) state.page = totalPages;
+
+        document.getElementById("pageInfo").textContent = `Pagina ${state.page} di ${totalPages} (${totalGroups} configurazioni)`;
+        document.getElementById("prevPageBtn").disabled = state.page <= 1;
+        document.getElementById("nextPageBtn").disabled = state.page >= totalPages;
+
+        const sortLabels = {
+          model: "Marca / Modello",
+          status: "Stato",
+          plate: "Targa / Immatricolazione",
+          delivery: "Previsione Consegna",
+          ref: "Riferimento"
+        };
+        document.getElementById("sortIndicator").textContent = `Ordinamento: ${sortLabels[state.sort.field] || "Marca / Modello"} (${state.sort.dir === "asc" ? "A→Z" : "Z→A"})`;
+
+        if (totalGroups === 0) {
+          document.getElementById("tableSubtitle").textContent = getAllVehicles().length === 0
+            ? "Carica uno o più file per iniziare la ricerca"
+            : "Nessun veicolo corrisponde ai filtri impostati";
+          tbody.innerHTML = `
+            <tr>
+              <td colspan="9" style="text-align:center;padding:34px 16px;color:#64748b;">
+                ${getAllVehicles().length === 0
+                  ? 'Nessun veicolo presente. Clicca su <strong>Carica File</strong> in alto a destra per importare i listini Arval, Ayvens o Leasys.'
+                  : 'Nessuna vettura trovata con i filtri selezionati. Prova a modificare la ricerca o clicca su <strong>Azzera Filtri</strong>.'}
+              </td>
+            </tr>
+          `;
+          return;
+        }
+
+        document.getElementById("tableSubtitle").textContent = `Visualizzate ${state.filteredVehicles.length} unità raggruppate in ${totalGroups} configurazioni`;
+
+        const startIdx = (state.page - 1) * PAGE_SIZE;
+        const pageSlice = groups.slice(startIdx, startIdx + PAGE_SIZE);
+        tbody.innerHTML = "";
+
+        pageSlice.forEach((v) => {
+          const isGroup = v.groupCount > 1;
+          const isExpanded = isGroup && state.expandedGroups.has(v.groupKey);
+
+          const provClass = v.provider === "Arval" ? "badge-arval" : v.provider === "Ayvens" ? "badge-ayvens" : "badge-leasys";
+          const catClass = v.category === "Furgoni" ? "badge-furgoni" : "badge-auto";
+
+          let displayStatus = v.status;
+          let statusClass = v.status === "Libera" ? "badge-libera" : "badge-opzionata";
+          if (isGroup) {
+            if (v.opzCnt === 0) {
+              displayStatus = "Libere";
+              statusClass = "badge-libera";
+            } else if (v.libereCnt === 0) {
+              displayStatus = "Opzionate";
+              statusClass = "badge-opzionata";
+            } else {
+              displayStatus = `${v.libereCnt} libere • ${v.opzCnt} opz.`;
+              statusClass = "badge-mista";
+            }
+          }
+
+          let displayTarga = v.isTargata ? "Targata" : "Non targata";
+          let targaClass = v.isTargata ? "badge-targata" : "badge-non-targata";
+          if (isGroup) {
+            if (v.nonTargateCnt === 0) {
+              displayTarga = "Targate";
+              targaClass = "badge-targata";
+            } else if (v.targateCnt === 0) {
+              displayTarga = "Non targate";
+              targaClass = "badge-non-targata";
+            } else {
+              displayTarga = `${v.targateCnt} targate • ${v.nonTargateCnt} non targ.`;
+              targaClass = "badge-mista";
+            }
+          }
+
+          const displayColor = isGroup ? v.colorSummary : (v.color || "N/D");
+          const displayDelivery = isGroup ? v.deliverySummary : (v.deliveryForecast || "Da definire");
+          const cleanSeg = getCleanSegmentLabel(v);
+
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td>
+              <div style="display:flex; flex-direction:column; gap:5px; align-items:flex-start;">
+                <span class="badge ${provClass}">${escapeHtml(v.provider)}</span>
+                <span class="badge ${catClass}">${escapeHtml(v.category)}</span>
+                ${v.omologazioneN1 ? `<span class="badge badge-n1">Omologazione N1</span>` : ""}
+              </div>
+            </td>
+            <td>
+              <div style="display:flex; align-items:center; gap:7px; flex-wrap:wrap;">
+                <span class="veh-title">${escapeHtml(v.brand)} ${escapeHtml(v.model)}</span>
+                ${isGroup ? `<button type="button" class="badge-qty-btn" title="Clicca per esplodere le ${v.groupCount} vetture identiche">× ${v.groupCount} uguali ${isExpanded ? "▲" : "▼"}</button>` : ""}
+              </div>
+              <div class="veh-sub">${escapeHtml(v.version || "Versione standard")}</div>
+              <div class="veh-meta">Colore: ${escapeHtml(displayColor)}${v.neopatentati ? " • <strong>Neopatentati</strong>" : ""}</div>
+            </td>
+            <td>
+              <div style="font-weight:700; color:#0f172a;">${escapeHtml(v.fuel)}</div>
+              <div class="veh-meta">${escapeHtml(v.transmission)}</div>
+            </td>
+            <td>
+              <div style="font-weight:700; color:#334155;">${escapeHtml(cleanSeg)}</div>
+              ${v.campaign ? `<div class="veh-meta" style="color:#2563eb;">${escapeHtml(v.campaign)}</div>` : ""}
+            </td>
+            <td>
+              <span class="badge ${statusClass}">${escapeHtml(displayStatus)}</span>
+            </td>
+            <td>
+              <span class="badge ${targaClass}">${escapeHtml(displayTarga)}</span>
+            </td>
+            <td>
+              <div style="font-weight:700; color:#0f172a; font-size:12.5px;">${escapeHtml(displayDelivery)}</div>
+            </td>
+            <td>
+              ${isGroup
+                ? `<button type="button" class="btn-row-action btn-expand-col" style="border-color:#0f172a; color:#0f172a; font-weight:700;">
+                     ${isExpanded ? "Comprimi ▲" : "Espandi righe ▼"}
+                   </button>`
+                : `<div style="font-weight:700; color:#0f172a;">${escapeHtml(v.refId)}</div>`
+              }
+            </td>
+            <td>
+              <button type="button" class="btn-row-action btn-open-sheet">Scheda</button>
+            </td>
+          `;
+
+          if (isGroup) {
+            const toggleExpand = () => {
+              if (state.expandedGroups.has(v.groupKey)) state.expandedGroups.delete(v.groupKey);
+              else state.expandedGroups.add(v.groupKey);
+              renderTablePage();
+            };
+            const qtyBtn = tr.querySelector(".badge-qty-btn");
+            const expBtn = tr.querySelector(".btn-expand-col");
+            if (qtyBtn) qtyBtn.addEventListener("click", toggleExpand);
+            if (expBtn) expBtn.addEventListener("click", toggleExpand);
+          }
+
+          tr.querySelector(".btn-open-sheet").addEventListener("click", () => openDetailModal(v));
+          tbody.appendChild(tr);
+
+          // Render expanded sub-rows
+          if (isExpanded) {
+            v.items.forEach((item, idx) => {
+              const subTr = document.createElement("tr");
+              subTr.className = "sub-row";
+              const itemStatusClass = item.status === "Libera" ? "badge-libera" : "badge-opzionata";
+              const itemTargaLabel = item.isTargata ? "Targata" : "Non targata";
+              const itemTargaClass = item.isTargata ? "badge-targata" : "badge-non-targata";
+
+              subTr.innerHTML = `
+                <td style="padding-left:20px;">
+                  <span style="font-size:11px; font-weight:800; color:#64748b;">↳ Unità #${idx + 1}</span>
+                </td>
+                <td colspan="2">
+                  <div style="font-weight:700; color:#0f172a; font-size:12.5px;">Colore: ${escapeHtml(item.color || "N/D")}</div>
+                </td>
+                <td>
+                  <div class="veh-meta" style="color:#2563eb;">${escapeHtml(item.campaign || "—")}</div>
+                </td>
+                <td>
+                  <span class="badge ${itemStatusClass}">${escapeHtml(item.status)}</span>
+                </td>
+                <td>
+                  <span class="badge ${itemTargaClass}">${itemTargaLabel}</span>
+                </td>
+                <td>
+                  <div style="font-weight:700; color:#0f172a; font-size:12.5px;">${escapeHtml(item.deliveryForecast || "Da definire")}</div>
+                </td>
+                <td>
+                  <div style="font-weight:700; color:#0f172a;">${escapeHtml(item.refId)}</div>
+                </td>
+                <td>
+                  <button type="button" class="btn-row-action btn-open-sub-sheet">Scheda</button>
+                </td>
+              `;
+              subTr.querySelector(".btn-open-sub-sheet").addEventListener("click", () => openDetailModal(item));
+              tbody.appendChild(subTr);
+            });
+          }
+        });
+      }
+
+      /* ---------- Detail Modal ---------- */
+      function openDetailModal(item) {
+        const isGroup = item.groupCount && item.groupCount > 1;
+        document.getElementById("modalProviderTag").textContent = `${item.provider} • ${item.category}${item.omologazioneN1 ? " • Omologazione N1" : ""}`;
+        document.getElementById("modalTitle").textContent = `${item.brand} ${item.model}${isGroup ? ` (× ${item.groupCount} unità)` : ""}`;
+        document.getElementById("modalSubtitle").textContent = item.version || "Versione standard";
+
+        const details = [
+          { lbl: "Alimentazione", val: item.fuel },
+          { lbl: "Cambio", val: item.transmission },
+          { lbl: "Segmento", val: getCleanSegmentLabel(item) },
+          { lbl: "Colore", val: isGroup ? item.colorSummary : (item.color || "N/D") },
+          { lbl: "Stato", val: isGroup ? `${item.libereCnt} Libere / ${item.opzCnt} Opzionate` : item.status },
+          { lbl: "Immatricolazione", val: isGroup ? `${item.targateCnt} Targate / ${item.nonTargateCnt} Non targate` : (item.isTargata ? "Targata" : "Non targata") },
+          { lbl: "Previsione Consegna", val: isGroup ? item.deliverySummary : (item.deliveryForecast || "Da definire") },
+          { lbl: "Neopatentati", val: item.neopatentati ? "Idoneo Neopatentati" : "Standard" },
+          { lbl: "Riferimento / ID Veicolo", val: isGroup ? "Vedi elenco unità sotto" : item.refId }
+        ];
+        if (item.listPrice) {
+          details.push({ lbl: "Listino Indicativo", val: `€ ${item.listPrice.toLocaleString("it-IT")}` });
+        }
+
+        document.getElementById("modalDetailsGrid").innerHTML = details.map((d) => `
+          <div class="detail-item">
+            <div class="detail-lbl">${escapeHtml(d.lbl)}</div>
+            <div class="detail-val">${escapeHtml(d.val)}</div>
+          </div>
+        `).join("");
+
+        const groupSection = document.getElementById("modalGroupSection");
+        const groupTbody = document.getElementById("modalGroupTableBody");
+        if (isGroup && Array.isArray(item.items)) {
+          groupSection.classList.remove("hidden");
+          groupTbody.innerHTML = "";
+          item.items.forEach((u, idx) => {
+            const tr = document.createElement("tr");
+            tr.innerHTML = `
+              <td>${idx + 1}</td>
+              <td>${escapeHtml(u.color || "N/D")}</td>
+              <td><span class="badge ${u.status === "Libera" ? "badge-libera" : "badge-opzionata"}">${escapeHtml(u.status)}</span></td>
+              <td><span class="badge ${u.isTargata ? "badge-targata" : "badge-non-targata"}">${u.isTargata ? "Targata" : "Non targata"}</span></td>
+              <td>${escapeHtml(u.deliveryForecast || "Da definire")}</td>
+              <td><strong>${escapeHtml(u.refId)}</strong></td>
+              <td><button type="button" class="btn-row-action">Apri</button></td>
+            `;
+            tr.querySelector("button").addEventListener("click", () => openDetailModal(u));
+            groupTbody.appendChild(tr);
+          });
+        } else {
+          groupSection.classList.add("hidden");
+        }
+
+        document.getElementById("detailModal").classList.remove("hidden");
+      }
+
+      /* ---------- Export Excel (.xls) ---------- */
+      function exportFilteredExcel() {
+        const list = state.filteredVehicles;
+        if (!list || list.length === 0) {
+          showAlert("Nessun veicolo filtrato da esportare.");
+          return;
+        }
+        const rowsHtml = list.map((v) => `
+          <tr>
+            <td>${escapeHtml(v.provider)}</td>
+            <td>${escapeHtml(v.category)}</td>
+            <td>${v.omologazioneN1 ? "Sì" : "No"}</td>
+            <td>${escapeHtml(v.brand)}</td>
+            <td>${escapeHtml(v.model)}</td>
+            <td>${escapeHtml(v.version)}</td>
+            <td>${escapeHtml(v.color)}</td>
+            <td>${escapeHtml(v.fuel)}</td>
+            <td>${escapeHtml(v.transmission)}</td>
+            <td>${escapeHtml(getCleanSegmentLabel(v))}</td>
+            <td>${escapeHtml(v.status)}</td>
+            <td>${v.isTargata ? "Targata" : "Non targata"}</td>
+            <td>${escapeHtml(v.deliveryForecast || "Da definire")}</td>
+            <td>${escapeHtml(v.refId)}</td>
+          </tr>
+        `).join("");
+
+        const htmlTable = `
+          <html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40">
+          <head><meta charset="UTF-8" /></head>
+          <body>
+            <table border="1">
+              <thead>
+                <tr>
+                  <th>Provider</th>
+                  <th>Categoria</th>
+                  <th>Omologazione N1</th>
+                  <th>Marca</th>
+                  <th>Modello</th>
+                  <th>Versione</th>
+                  <th>Colore</th>
+                  <th>Alimentazione</th>
+                  <th>Cambio</th>
+                  <th>Segmento</th>
+                  <th>Stato</th>
+                  <th>Immatricolazione</th>
+                  <th>Previsione Consegna</th>
+                  <th>Riferimento / ID Veicolo</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </body>
+          </html>
+        `;
+        const blob = new Blob([htmlTable], { type: "application/vnd.ms-excel;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Stock_NLT_Filtrato_${new Date().toISOString().slice(0, 10)}.xls`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+
+      /* ---------- Alerts ---------- */
+      function showAlert(msg) {
+        document.getElementById("alertText").textContent = msg;
+        document.getElementById("alertBanner").classList.remove("hidden");
+      }
+      function hideAlert() {
+        document.getElementById("alertBanner").classList.add("hidden");
+      }
+
+      /* ---------- Event Bindings ---------- */
+      function bindEvents() {
+        const uploadDrawer = document.getElementById("uploadDrawer");
+        const toggleUploadBtn = document.getElementById("toggleUploadBtn");
+        const closeUploadBtn = document.getElementById("closeUploadBtn");
+        const fileInput = document.getElementById("fileInput");
+        const browseFilesBtn = document.getElementById("browseFilesBtn");
+        const clearAllBtn = document.getElementById("clearAllBtn");
+        const syncOnlineBtn = document.getElementById("syncOnlineBtn");
+        const publishGithubBtn = document.getElementById("publishGithubBtn");
+        const configGithubBtn = document.getElementById("configGithubBtn");
+        const githubTokenBox = document.getElementById("githubTokenBox");
+        const githubTokenInput = document.getElementById("githubTokenInput");
+        const saveGithubTokenBtn = document.getElementById("saveGithubTokenBtn");
+        const closeGithubTokenBtn = document.getElementById("closeGithubTokenBtn");
+
+        syncOnlineBtn.addEventListener("click", () => {
+          fetchOnlineStock(false);
+        });
+
+        publishGithubBtn.addEventListener("click", () => {
+          publishStockToGithub();
+        });
+
+        configGithubBtn.addEventListener("click", () => {
+          const isHidden = githubTokenBox.classList.toggle("hidden");
+          if (!isHidden) {
+            githubTokenInput.value = localStorage.getItem(GITHUB_TOKEN_KEY) || "";
+            githubTokenInput.focus();
+          }
+        });
+
+        saveGithubTokenBtn.addEventListener("click", () => {
+          const val = cleanStr(githubTokenInput.value);
+          if (!val) {
+            localStorage.removeItem(GITHUB_TOKEN_KEY);
+            showPublishStatus("Token rimosso dal browser.", false);
+            return;
+          }
+          localStorage.setItem(GITHUB_TOKEN_KEY, val);
+          githubTokenBox.classList.add("hidden");
+          showPublishStatus("Token agente salvato! Ora puoi cliccare su Pubblica Stock Online.", true);
+        });
+
+        closeGithubTokenBtn.addEventListener("click", () => {
+          githubTokenBox.classList.add("hidden");
+        });
+
+        toggleUploadBtn.addEventListener("click", () => {
+          const isHidden = uploadDrawer.classList.toggle("hidden");
+          toggleUploadBtn.textContent = isHidden ? "Carica File ▼" : "Chiudi Carica File ▲";
+        });
+
+        closeUploadBtn.addEventListener("click", () => {
+          uploadDrawer.classList.add("hidden");
+          toggleUploadBtn.textContent = "Carica File ▼";
+        });
+
+        browseFilesBtn.addEventListener("click", () => {
+          fileInput.value = "";
+          fileInput.click();
+        });
+
+        fileInput.addEventListener("change", (e) => {
+          handleFilesUpload(e.target.files);
+        });
+
+        clearAllBtn.addEventListener("click", () => {
+          state.providers = {
+            Arval: { vehicles: [], fileName: "", updatedAt: "" },
+            Ayvens: { vehicles: [], fileName: "", updatedAt: "" },
+            Leasys: { vehicles: [], fileName: "", updatedAt: "" }
+          };
+          state.expandedGroups.clear();
+          saveToStorage();
+          updateProviderCards();
+          populateDynamicFilterOptions();
+          applyFiltersAndRender();
+          hideAlert();
+        });
+
+        document.getElementById("closeAlertBtn").addEventListener("click", hideAlert);
+
+        // Filters panel toggle
+        const filtersPanel = document.getElementById("filtersPanel");
+        const toggleFiltersBtn = document.getElementById("toggleFiltersBtn");
+        toggleFiltersBtn.addEventListener("click", () => {
+          const isHidden = filtersPanel.classList.toggle("hidden");
+          toggleFiltersBtn.textContent = isHidden ? "Filtri ▼" : "Chiudi Filtri ▲";
+        });
+
+        // Search & Select filters
+        document.getElementById("searchInput").addEventListener("input", (e) => {
+          state.filters.search = e.target.value;
+          applyFiltersAndRender();
+        });
+
+        const filterBindings = [
+          ["filterProvider", "provider"],
+          ["filterStatus", "status"],
+          ["filterCategory", "category"],
+          ["filterPlate", "plate"],
+          ["filterBrand", "brand"],
+          ["filterFuel", "fuel"],
+          ["filterTransmission", "transmission"],
+          ["filterNeopatentati", "neopatentati"]
+        ];
+        filterBindings.forEach(([elId, filterKey]) => {
+          document.getElementById(elId).addEventListener("change", (e) => {
+            state.filters[filterKey] = e.target.value;
+            applyFiltersAndRender();
+          });
+        });
+
+        // KPI Chips quick toggle
+        document.getElementById("kpiChipLibere").addEventListener("click", () => {
+          state.filters.status = state.filters.status === "Libera" ? "ALL" : "Libera";
+          document.getElementById("filterStatus").value = state.filters.status;
+          applyFiltersAndRender();
+        });
+        document.getElementById("kpiChipOpzionate").addEventListener("click", () => {
+          state.filters.status = state.filters.status === "Opzionata" ? "ALL" : "Opzionata";
+          document.getElementById("filterStatus").value = state.filters.status;
+          applyFiltersAndRender();
+        });
+        document.getElementById("kpiChipAuto").addEventListener("click", () => {
+          state.filters.category = state.filters.category === "Auto" ? "ALL" : "Auto";
+          document.getElementById("filterCategory").value = state.filters.category;
+          applyFiltersAndRender();
+        });
+        document.getElementById("kpiChipFurgoni").addEventListener("click", () => {
+          state.filters.category = state.filters.category === "Furgoni" ? "ALL" : "Furgoni";
+          document.getElementById("filterCategory").value = state.filters.category;
+          applyFiltersAndRender();
+        });
+        document.getElementById("kpiChipN1").addEventListener("click", () => {
+          state.filters.category = state.filters.category === "Omologazione N1" ? "ALL" : "Omologazione N1";
+          document.getElementById("filterCategory").value = state.filters.category;
+          applyFiltersAndRender();
+        });
+        document.getElementById("kpiChipTargate").addEventListener("click", () => {
+          state.filters.plate = state.filters.plate === "TARGATA" ? "ALL" : "TARGATA";
+          document.getElementById("filterPlate").value = state.filters.plate;
+          applyFiltersAndRender();
+        });
+        document.getElementById("kpiChipNonTargate").addEventListener("click", () => {
+          state.filters.plate = state.filters.plate === "NON_TARGATA" ? "ALL" : "NON_TARGATA";
+          document.getElementById("filterPlate").value = state.filters.plate;
+          applyFiltersAndRender();
+        });
+
+        // Reset Filters
+        document.getElementById("resetFiltersBtn").addEventListener("click", () => {
+          state.filters = {
+            search: "",
+            provider: "ALL",
+            status: "ALL",
+            category: "ALL",
+            plate: "ALL",
+            brand: "ALL",
+            fuel: "ALL",
+            transmission: "ALL",
+            neopatentati: "ALL"
+          };
+          document.getElementById("searchInput").value = "";
+          filterBindings.forEach(([elId]) => {
+            document.getElementById(elId).value = "ALL";
+          });
+          applyFiltersAndRender();
+        });
+
+        // Sorting
+        document.querySelectorAll("th.sortable").forEach((th) => {
+          th.addEventListener("click", () => {
+            const field = th.getAttribute("data-sort");
+            if (state.sort.field === field) {
+              state.sort.dir = state.sort.dir === "asc" ? "desc" : "asc";
+            } else {
+              state.sort.field = field;
+              state.sort.dir = "asc";
+            }
+            applyFiltersAndRender();
+          });
+        });
+
+        // Pagination
+        document.getElementById("prevPageBtn").addEventListener("click", () => {
+          if (state.page > 1) {
+            state.page--;
+            renderTablePage();
+          }
+        });
+        document.getElementById("nextPageBtn").addEventListener("click", () => {
+          const totalPages = Math.max(1, Math.ceil(state.groupedItems.length / PAGE_SIZE));
+          if (state.page < totalPages) {
+            state.page++;
+            renderTablePage();
+          }
+        });
+
+        // Export & Modal
+        document.getElementById("exportExcelBtn").addEventListener("click", exportFilteredExcel);
+        const modal = document.getElementById("detailModal");
+        document.getElementById("closeModalBtn").addEventListener("click", () => modal.classList.add("hidden"));
+        modal.addEventListener("click", (e) => {
+          if (e.target === modal) modal.classList.add("hidden");
+        });
+      }
+
+      /* ---------- Init ---------- */
+      (function checkUrlToken() {
+        try {
+          const hash = window.location.hash || "";
+          const match = hash.match(/token=([^&]+)/i);
+          if (match && match[1]) {
+            const incomingToken = decodeURIComponent(match[1]).trim();
+            if (incomingToken) {
+              localStorage.setItem(GITHUB_TOKEN_KEY, incomingToken);
+              history.replaceState(null, "", window.location.pathname + window.location.search);
+            }
+          }
+        } catch (e) {}
+      })();
+
+      loadFromStorage();
+      bindEvents();
+      updateProviderCards();
+      populateDynamicFilterOptions();
+      applyFiltersAndRender();
+      fetchOnlineStock(true);
+    })();
+  </script>
+</body>
+</html>
