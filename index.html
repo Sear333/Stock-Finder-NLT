@@ -78,6 +78,8 @@
     .btn-secondary:hover { background: #f8fafc; }
     .btn-danger { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
     .btn-danger:hover { background: #fee2e2; }
+    .btn-success { background: #16a34a; color: #fff; }
+    .btn-success:hover { background: #15803d; }
 
     /* Card */
     .card {
@@ -283,8 +285,9 @@
       <div class="topbar-actions">
         <div class="status-pill">
           <span class="dot" id="archiveDot"></span>
-          <span id="archiveStatusText">Archivio vuoto</span>
+          <span id="archiveStatusText">Caricamento stock...</span>
         </div>
+        <button type="button" class="btn btn-secondary" id="syncOnlineBtn" title="Ricarica lo stock pubblicato online">Aggiorna Dati ↻</button>
         <button type="button" class="btn btn-primary" id="toggleUploadBtn">Carica File ▼</button>
       </div>
     </header>
@@ -293,9 +296,9 @@
     <section class="card hidden" id="uploadDrawer">
       <div class="upload-header">
         <div>
-          <div class="upload-title">Caricamento e Aggiornamento Stock NLT</div>
+          <div class="upload-title">Caricamento e Pubblicazione Stock NLT</div>
           <div class="upload-desc">
-            Carica i listini (.xlsx, .xls, .csv) di Arval, Ayvens e Leasys: il sistema li riconosce automaticamente, li salva in locale nel browser e mantiene invariati gli altri provider.
+            Carica i listini (.xlsx, .xls, .csv) di Arval, Ayvens e Leasys, poi clicca su <strong>Pubblica Stock Online</strong> per renderli subito visibili a tutti gli utenti che aprono il sito.
           </div>
         </div>
         <button type="button" class="btn btn-secondary" id="closeUploadBtn">Chiudi ✕</button>
@@ -303,8 +306,22 @@
       <div class="upload-controls">
         <input type="file" id="fileInput" accept=".xlsx,.xls,.csv" multiple class="hidden" />
         <button type="button" class="btn btn-primary" id="browseFilesBtn">Sfoglia File (.xlsx / .csv)</button>
+        <button type="button" class="btn btn-success" id="publishGithubBtn">Pubblica Stock Online ☁️</button>
+        <button type="button" class="btn btn-secondary" id="configGithubBtn">Imposta Token Agente 🔑</button>
         <button type="button" class="btn btn-danger" id="clearAllBtn">Svuota Archivio</button>
       </div>
+      <div id="githubTokenBox" class="hidden" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:12px;margin-bottom:14px;">
+        <div style="font-size:12.5px;font-weight:800;color:#0f172a;margin-bottom:4px;">Configurazione Pubblicazione GitHub (solo per l'agente)</div>
+        <div style="font-size:12px;color:#475569;margin-bottom:8px;">
+          Inserisci il Personal Access Token di GitHub con permesso <code>Contents: Read and write</code> sul repository <strong>Sear333/Stock-Finder-NLT</strong>. Viene salvato solo su questo dispositivo.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <input type="password" id="githubTokenInput" class="search-input" style="padding:8px 12px;font-size:13px;" placeholder="github_pat_... oppure ghp_..." />
+          <button type="button" class="btn btn-primary" id="saveGithubTokenBtn">Salva Token</button>
+          <button type="button" class="btn btn-secondary" id="closeGithubTokenBtn">Chiudi</button>
+        </div>
+      </div>
+      <div id="publishStatusMsg" class="hidden" style="font-size:12.5px;font-weight:700;padding:9px 12px;border-radius:10px;margin-bottom:12px;"></div>
       <div class="provider-grid">
         <div class="provider-box">
           <div class="provider-box-top">
@@ -537,6 +554,11 @@
       "use strict";
 
       const STORAGE_KEY = "nlt_stock_finder_v5";
+      const GITHUB_TOKEN_KEY = "nlt_github_pat_v1";
+      const GITHUB_OWNER = "Sear333";
+      const GITHUB_REPO = "Stock-Finder-NLT";
+      const GITHUB_FILE_PATH = "stock_data.json";
+      const GITHUB_BRANCH = "main";
       const PAGE_SIZE = 40;
 
       const state = {
@@ -1036,22 +1058,22 @@
 
           // Estrazione prioritaria ID Veicolo / Ordine per Leasys
           const refId = getRowValByKeywords(row, [
-            "ID VEICOLO", "ID_VEICOLO", "IDVEICOLO", "CODICE VEICOLO", "VEHICLE ID",
-            "ORDINE", "NUM. ORDINE", "NUMERO ORDINE", "CODICE ORDINE", "RIF", "RIFERIMENTO", "TELAIO", "ID"
+            "ID VEICOLO", "ID_VEICOLO", "CODICE VEICOLO", "ID", "ORDINE",
+            "NUMERO ORDINE", "NUM. ORDINE", "CODICE ORDINE", "TELAIO", "RIFERIMENTO"
           ]) || `LEA-${idx + 1}`;
 
-          // Estrazione Previsione di consegna per Leasys (TEMPI DI CONSEGNA (SETTIMANE))
           const rawDelivery = getRawRowValByKeywords(row, [
-            "TEMPI DI CONSEGNA (SETTIMANE)", "TEMPI DI CONSEGNA", "SETTIMANE CONSEGNA", "SETTIMANE"
+            "TEMPI DI CONSEGNA (SETTIMANE)", "TEMPI DI CONSEGNA", "SETTIMANE CONSEGNA",
+            "CONSEGNA", "PREVISIONE CONSEGNA"
           ]);
           const deliveryForecast = formatLeasysWeeks(rawDelivery);
 
           const color = cleanStr(getRowValByKeywords(row, ["COLORE", "DESCRIZIONE COLORE", "COLORE ESTERNO"])) || "N/D";
-          const campaign = cleanStr(getRowValByKeywords(row, ["CAMPAGNA", "PROMO", "CANALE", "OFFERTA"]));
-          const listPrice = parsePrice(getRowValByKeywords(row, ["LISTINO", "PREZZO LISTINO", "PREZZO", "IMPORTO"]));
+          const campaign = cleanStr(getRowValByKeywords(row, ["CAMPAGNA", "PROMO", "OFFERTA", "CANALE"]));
+          const listPrice = parsePrice(getRowValByKeywords(row, ["LISTINO", "PREZZO LISTINO", "PREZZO"]));
 
-          const neoRaw = cleanStr(getRowValByKeywords(row, ["NEOPATENTATI"])).toUpperCase();
-          const neopatentati = neoRaw === "SI" || neoRaw === "SÌ" || neoRaw === "1" || neoRaw === "YES";
+          const neoRaw = cleanStr(getRowValByKeywords(row, ["NEOPATENTATI", "IDONEO NEOPATENTATI"])).toUpperCase();
+          const neopatentati = neoRaw === "SI" || neoRaw === "SÌ" || neoRaw === "YES" || neoRaw === "1";
 
           const fuel = normalizeFuel(fuelRaw, version, brand, model);
           const transmission = normalizeTransmission(transRaw, version, fuel, brand, model);
@@ -1083,79 +1105,89 @@
         return results;
       }
 
-      /* ---------- File Import & Provider Detection ---------- */
-      function detectProviderAndParse(workbook, fileName) {
-        const lowerName = cleanStr(fileName).toLowerCase();
-        const sheetNames = workbook.SheetNames || [];
+      function detectProviderFromRows(rows, fileName) {
+        const fn = cleanStr(fileName).toUpperCase();
+        if (fn.includes("ARVAL")) return "Arval";
+        if (fn.includes("AYVENS") || fn.includes("ALD") || fn.includes("LEASEPLAN")) return "Ayvens";
+        if (fn.includes("LEASYS")) return "Leasys";
 
-        const prioritizedSheets = [...sheetNames].sort((a, b) => {
-          const la = a.toLowerCase();
-          const lb = b.toLowerCase();
-          const scoreA = (la.includes("estraz") || la.includes("stock") || la.includes("dati")) ? 0 : 1;
-          const scoreB = (lb.includes("estraz") || lb.includes("stock") || lb.includes("dati")) ? 0 : 1;
-          return scoreA - scoreB;
-        });
-
-        for (const sName of prioritizedSheets) {
-          const sheet = workbook.Sheets[sName];
-          if (!sheet) continue;
-          const rows = extractRowsWithSmartHeader(sheet);
-          if (!rows || rows.length === 0) continue;
-
-          const sampleKeys = Object.keys(rows[0]).map((k) => cleanStr(k).toUpperCase());
-          const keysJoined = sampleKeys.join(" | ");
-
-          const isAyvens = sampleKeys.includes("MAKE") || sampleKeys.includes("VEHICLEID") || sampleKeys.includes("REGISTRATIONNUMBER") || lowerName.includes("stockreport") || lowerName.includes("ayvens") || lowerName.includes("ald");
-          if (isAyvens) {
-            const parsed = parseAyvensRows(rows);
-            if (parsed.length > 0) return { provider: "Ayvens", vehicles: parsed };
-          }
-
-          const isArval = sampleKeys.includes("ORDERID") || sampleKeys.includes("NEOPATENTATI") || lowerName.includes("arval") || lowerName.includes("pronta consegna");
-          if (isArval) {
-            const parsed = parseArvalRows(rows);
-            if (parsed.length > 0) return { provider: "Arval", vehicles: parsed };
-          }
-
-          const isLeasys = lowerName.includes("leasys") || sName.toLowerCase().includes("estraz") || (keysJoined.includes("MARCA") && keysJoined.includes("MODELLO") && (keysJoined.includes("ORDINE") || keysJoined.includes("ID VEICOLO") || keysJoined.includes("TRATTATIVA") || keysJoined.includes("VERSIONE")));
-          if (isLeasys) {
-            const parsed = parseLeasysRows(rows);
-            if (parsed.length > 0) return { provider: "Leasys", vehicles: parsed };
-          }
-
-          if (keysJoined.includes("MARCA") && keysJoined.includes("MODELLO")) {
-            const parsedL = parseLeasysRows(rows);
-            if (parsedL.length > 0) return { provider: lowerName.includes("arval") ? "Arval" : "Leasys", vehicles: parsedL };
-          }
-        }
-
+        if (!rows || rows.length === 0) return null;
+        const keys = Object.keys(rows[0]).map((k) => cleanStr(k).toUpperCase());
+        if (keys.some((k) => k === "VEHICLEID" || k === "ESTIMATEDDELIVERYDATE" || k === "MAKE")) return "Ayvens";
+        if (keys.some((k) => k === "ORDERID" || k.includes("MESSA A DISPOSIZIONE"))) return "Arval";
+        if (keys.some((k) => k.includes("TEMPI DI CONSEGNA") || k === "ID VEICOLO" || k === "DESCRIZIONE MARCA")) return "Leasys";
         return null;
       }
 
       async function handleFilesUpload(fileList) {
         if (!fileList || fileList.length === 0) return;
+        hideAlert();
+
+        const files = Array.from(fileList);
         const errors = [];
 
-        for (const file of Array.from(fileList)) {
+        for (const file of files) {
           try {
             const buffer = await file.arrayBuffer();
-            const workbook = XLSX.read(buffer, { type: "array", cellDates: false });
-            const result = detectProviderAndParse(workbook, file.name);
-            if (!result || !result.vehicles || result.vehicles.length === 0) {
-              errors.push(`Il file "${file.name}" non corrisponde al tracciato di Arval, Ayvens o Leasys.`);
+            const workbook = XLSX.read(buffer, { type: "array", cellDates: true });
+            const sheetNames = workbook.SheetNames || [];
+            if (sheetNames.length === 0) {
+              errors.push(`${file.name}: nessun foglio trovato.`);
               continue;
             }
-            const nowStr = new Date().toLocaleString("it-IT", {
-              day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit"
+
+            // Priorità ai fogli dati (es. "estrazione", "stock") nei file multi-foglio
+            const prioritizedSheets = [...sheetNames].sort((a, b) => {
+              const ua = a.toUpperCase();
+              const ub = b.toUpperCase();
+              const scoreA = (ua.includes("ESTRAZ") || ua.includes("STOCK") || ua.includes("DATI")) ? 0 : 1;
+              const scoreB = (ub.includes("ESTRAZ") || ub.includes("STOCK") || ub.includes("DATI")) ? 0 : 1;
+              return scoreA - scoreB;
             });
-            state.providers[result.provider] = {
-              vehicles: result.vehicles,
+
+            let bestRows = [];
+            let detectedProvider = null;
+
+            for (const sName of prioritizedSheets) {
+              const rows = extractRowsWithSmartHeader(workbook.Sheets[sName]);
+              if (rows.length > 0) {
+                const prov = detectProviderFromRows(rows, file.name);
+                if (prov) {
+                  bestRows = rows;
+                  detectedProvider = prov;
+                  break;
+                }
+                if (bestRows.length === 0) bestRows = rows;
+              }
+            }
+
+            if (!detectedProvider) {
+              detectedProvider = detectProviderFromRows(bestRows, file.name);
+            }
+
+            if (!detectedProvider) {
+              errors.push(`${file.name}: impossibile riconoscere il noleggiatore (rinomina il file includendo Arval, Ayvens o Leasys).`);
+              continue;
+            }
+
+            let parsedVehicles = [];
+            if (detectedProvider === "Arval") parsedVehicles = parseArvalRows(bestRows);
+            else if (detectedProvider === "Ayvens") parsedVehicles = parseAyvensRows(bestRows);
+            else if (detectedProvider === "Leasys") parsedVehicles = parseLeasysRows(bestRows);
+
+            if (parsedVehicles.length === 0) {
+              errors.push(`${file.name} (${detectedProvider}): nessuna vettura valida estratta.`);
+              continue;
+            }
+
+            state.providers[detectedProvider] = {
+              vehicles: parsedVehicles,
               fileName: file.name,
-              updatedAt: nowStr
+              updatedAt: new Date().toLocaleString("it-IT", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })
             };
           } catch (err) {
             console.error(err);
-            errors.push(`Errore durante la lettura di "${file.name}".`);
+            errors.push(`${file.name}: errore lettura (${err.message})`);
           }
         }
 
@@ -1166,12 +1198,39 @@
 
         if (errors.length > 0) {
           showAlert(errors.join(" | "));
-        } else {
-          hideAlert();
         }
       }
 
-      /* ---------- Storage ---------- */
+      /* ---------- Storage & GitHub Cloud Sync ---------- */
+      function normalizeLoadedProviders(parsed) {
+        if (!parsed || typeof parsed !== "object") return false;
+        let hasAny = false;
+        ["Arval", "Ayvens", "Leasys"].forEach((prov) => {
+          if (parsed[prov] && Array.isArray(parsed[prov].vehicles)) {
+            const normalizedList = parsed[prov].vehicles.map((v) => {
+              const catInfo = normalizeCategory(v.category, v.segment, v.model, v.version);
+              const fuelNorm = normalizeFuel(v.fuel, v.version, v.brand, v.model);
+              const transNorm = normalizeTransmission(v.transmission, v.version, fuelNorm, v.brand, v.model);
+              return {
+                ...v,
+                fuel: fuelNorm,
+                transmission: transNorm,
+                category: catInfo.category,
+                omologazioneN1: catInfo.omologazioneN1,
+                segment: catInfo.displaySegment
+              };
+            });
+            if (normalizedList.length > 0) hasAny = true;
+            state.providers[prov] = {
+              vehicles: normalizedList,
+              fileName: parsed[prov].fileName || "",
+              updatedAt: parsed[prov].updatedAt || ""
+            };
+          }
+        });
+        return hasAny;
+      }
+
       function saveToStorage() {
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state.providers));
@@ -1184,31 +1243,138 @@
         try {
           const raw = localStorage.getItem(STORAGE_KEY);
           if (!raw) return;
-          const parsed = JSON.parse(raw);
-          ["Arval", "Ayvens", "Leasys"].forEach((prov) => {
-            if (parsed[prov] && Array.isArray(parsed[prov].vehicles)) {
-              const normalizedList = parsed[prov].vehicles.map((v) => {
-                const catInfo = normalizeCategory(v.category, v.segment, v.model, v.version);
-                const fuelNorm = normalizeFuel(v.fuel, v.version, v.brand, v.model);
-                const transNorm = normalizeTransmission(v.transmission, v.version, fuelNorm, v.brand, v.model);
-                return {
-                  ...v,
-                  fuel: fuelNorm,
-                  transmission: transNorm,
-                  category: catInfo.category,
-                  omologazioneN1: catInfo.omologazioneN1,
-                  segment: catInfo.displaySegment
-                };
-              });
-              state.providers[prov] = {
-                vehicles: normalizedList,
-                fileName: parsed[prov].fileName || "",
-                updatedAt: parsed[prov].updatedAt || ""
-              };
-            }
-          });
+          normalizeLoadedProviders(JSON.parse(raw));
         } catch (e) {
           console.warn("Impossibile leggere archivio locale:", e);
+        }
+      }
+
+      async function fetchOnlineStock(silent = true) {
+        const statusTxt = document.getElementById("archiveStatusText");
+        if (!silent) statusTxt.textContent = "Aggiornamento da cloud...";
+        const cacheBuster = `?t=${Date.now()}`;
+        const urls = [
+          `./${GITHUB_FILE_PATH}${cacheBuster}`,
+          `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${GITHUB_FILE_PATH}${cacheBuster}`
+        ];
+
+        for (const url of urls) {
+          try {
+            const resp = await fetch(url, { cache: "no-store" });
+            if (!resp.ok) continue;
+            const data = await resp.json();
+            const payload = data && data.providers ? data.providers : data;
+            if (normalizeLoadedProviders(payload)) {
+              saveToStorage();
+              updateProviderCards();
+              populateDynamicFilterOptions();
+              applyFiltersAndRender();
+              if (!silent) {
+                showPublishStatus("Stock sincronizzato con successo dall'archivio online.", true);
+              }
+              return true;
+            }
+          } catch (e) {
+            // Prova URL successivo
+          }
+        }
+        updateProviderCards();
+        if (!silent) {
+          showPublishStatus("Nessuno stock online pubblicato al momento (carica i file e clicca Pubblica Stock Online).", false);
+        }
+        return false;
+      }
+
+      function utf8ToBase64(str) {
+        const bytes = new TextEncoder().encode(str);
+        let binary = "";
+        const chunkSize = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+          binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+        }
+        return btoa(binary);
+      }
+
+      function showPublishStatus(msg, isSuccess) {
+        const box = document.getElementById("publishStatusMsg");
+        if (!box) return;
+        box.textContent = msg;
+        box.style.background = isSuccess ? "#dcfce7" : "#fef2f2";
+        box.style.color = isSuccess ? "#166534" : "#991b1b";
+        box.style.border = isSuccess ? "1px solid #86efac" : "1px solid #fecaca";
+        box.classList.remove("hidden");
+      }
+
+      async function publishStockToGithub() {
+        const total = getAllVehicles().length;
+        if (total === 0) {
+          showPublishStatus("Carica prima almeno un file (Arval, Ayvens o Leasys) prima di pubblicare.", false);
+          return;
+        }
+
+        const token = cleanStr(localStorage.getItem(GITHUB_TOKEN_KEY));
+        if (!token) {
+          document.getElementById("githubTokenBox").classList.remove("hidden");
+          document.getElementById("githubTokenInput").focus();
+          showPublishStatus("Inserisci e salva prima il Token GitHub dell'agente.", false);
+          return;
+        }
+
+        const pubBtn = document.getElementById("publishGithubBtn");
+        const origLabel = pubBtn.textContent;
+        pubBtn.disabled = true;
+        pubBtn.textContent = "Pubblicazione in corso...";
+
+        try {
+          const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${GITHUB_FILE_PATH}`;
+          const headers = {
+            "Authorization": `Bearer ${token}`,
+            "Accept": "application/vnd.github+json",
+            "Content-Type": "application/json"
+          };
+
+          // Verifica se stock_data.json esiste già per ottenere lo SHA
+          let existingSha = null;
+          const getResp = await fetch(`${apiUrl}?ref=${GITHUB_BRANCH}`, { headers });
+          if (getResp.ok) {
+            const existingFile = await getResp.json();
+            existingSha = existingFile.sha || null;
+          } else if (getResp.status === 401 || getResp.status === 403) {
+            throw new Error("Token GitHub non valido o senza permessi di scrittura sul repository.");
+          }
+
+          const payloadObj = {
+            publishedAt: new Date().toISOString(),
+            totalVehicles: total,
+            providers: state.providers
+          };
+          const contentBase64 = utf8ToBase64(JSON.stringify(payloadObj));
+
+          const putBody = {
+            message: `Aggiornamento stock NLT (${total} vetture) - ${new Date().toLocaleString("it-IT")}`,
+            content: contentBase64,
+            branch: GITHUB_BRANCH
+          };
+          if (existingSha) putBody.sha = existingSha;
+
+          const putResp = await fetch(apiUrl, {
+            method: "PUT",
+            headers,
+            body: JSON.stringify(putBody)
+          });
+
+          if (!putResp.ok) {
+            const errData = await putResp.json().catch(() => ({}));
+            throw new Error(errData.message || `Errore GitHub (${putResp.status})`);
+          }
+
+          showPublishStatus(`Pubblicato con successo! Tutte le ${total.toLocaleString("it-IT")} vetture sono ora visibili online a chiunque apra il sito.`, true);
+        } catch (err) {
+          console.error(err);
+          showPublishStatus(`Errore pubblicazione: ${err.message}`, false);
+        } finally {
+          pubBtn.disabled = false;
+          pubBtn.textContent = origLabel;
         }
       }
 
@@ -1752,6 +1918,45 @@
         const fileInput = document.getElementById("fileInput");
         const browseFilesBtn = document.getElementById("browseFilesBtn");
         const clearAllBtn = document.getElementById("clearAllBtn");
+        const syncOnlineBtn = document.getElementById("syncOnlineBtn");
+        const publishGithubBtn = document.getElementById("publishGithubBtn");
+        const configGithubBtn = document.getElementById("configGithubBtn");
+        const githubTokenBox = document.getElementById("githubTokenBox");
+        const githubTokenInput = document.getElementById("githubTokenInput");
+        const saveGithubTokenBtn = document.getElementById("saveGithubTokenBtn");
+        const closeGithubTokenBtn = document.getElementById("closeGithubTokenBtn");
+
+        syncOnlineBtn.addEventListener("click", () => {
+          fetchOnlineStock(false);
+        });
+
+        publishGithubBtn.addEventListener("click", () => {
+          publishStockToGithub();
+        });
+
+        configGithubBtn.addEventListener("click", () => {
+          const isHidden = githubTokenBox.classList.toggle("hidden");
+          if (!isHidden) {
+            githubTokenInput.value = localStorage.getItem(GITHUB_TOKEN_KEY) || "";
+            githubTokenInput.focus();
+          }
+        });
+
+        saveGithubTokenBtn.addEventListener("click", () => {
+          const val = cleanStr(githubTokenInput.value);
+          if (!val) {
+            localStorage.removeItem(GITHUB_TOKEN_KEY);
+            showPublishStatus("Token rimosso dal browser.", false);
+            return;
+          }
+          localStorage.setItem(GITHUB_TOKEN_KEY, val);
+          githubTokenBox.classList.add("hidden");
+          showPublishStatus("Token agente salvato! Ora puoi cliccare su Pubblica Stock Online.", true);
+        });
+
+        closeGithubTokenBtn.addEventListener("click", () => {
+          githubTokenBox.classList.add("hidden");
+        });
 
         toggleUploadBtn.addEventListener("click", () => {
           const isHidden = uploadDrawer.classList.toggle("hidden");
@@ -1920,6 +2125,7 @@
       updateProviderCards();
       populateDynamicFilterOptions();
       applyFiltersAndRender();
+      fetchOnlineStock(true);
     })();
   </script>
 </body>
