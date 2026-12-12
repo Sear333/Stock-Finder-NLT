@@ -428,7 +428,7 @@
           <span class="dot" id="archiveDot"></span>
           <span id="archiveStatusText">Caricamento stock...</span>
         </div>
-        <button type="button" class="btn btn-secondary" id="syncOnlineBtn" title="Ricarica lo stock pubblicato online">Aggiorna Dati ↻</button>
+        <button type="button" class="btn btn-secondary hidden" id="syncOnlineBtn" title="Ricarica lo stock pubblicato online">Aggiorna Dati ↻</button>
         <button type="button" class="btn btn-primary hidden" id="toggleUploadBtn">Carica File ▼</button>
         <button type="button" class="btn btn-secondary" id="logoutBtn" title="Blocca la sessione">Esci</button>
       </div>
@@ -704,7 +704,7 @@
       "use strict";
 
       /* ---------- Credenziali e Ruoli ---------- */
-      // role: "master" -> Accesso completo (carica file, pubblica, modifica token, svuota archivio)
+      // role: "master" -> Accesso completo (carica file, aggiorna dati, pubblica, modifica token, svuota archivio)
       // role: "viewer" -> Sola consultazione (ricerca, filtri, schede, esporta Excel)
       const AUTH_USERS = [
         { user: "admin", pass: "StockNLT2026!", role: "master" },
@@ -736,7 +736,7 @@
         sort: { field: "model", dir: "asc" },
         filters: {
           search: "",
-          providers: new Set(), // Vuoto = tutti i noleggiatori
+          providers: new Set(),
           status: "ALL",
           category: "ALL",
           tipologia: "ALL",
@@ -757,15 +757,18 @@
 
       function applyRolePermissions() {
         const uploadBtn = document.getElementById("toggleUploadBtn");
+        const syncBtn = document.getElementById("syncOnlineBtn");
         const uploadDrawer = document.getElementById("uploadDrawer");
         const roleBadge = document.getElementById("roleBadge");
 
         if (isMaster()) {
           uploadBtn.classList.remove("hidden");
+          syncBtn.classList.remove("hidden");
           roleBadge.textContent = `Master (${state.currentUser})`;
           roleBadge.className = "role-badge role-master";
         } else {
           uploadBtn.classList.add("hidden");
+          syncBtn.classList.add("hidden");
           uploadDrawer.classList.add("hidden");
           roleBadge.textContent = `Consultazione (${state.currentUser})`;
           roleBadge.className = "role-badge role-viewer";
@@ -2010,7 +2013,7 @@
                 ${getAllVehicles().length === 0
                   ? (isMaster()
                     ? 'Nessun veicolo presente. Clicca su <strong>Carica File</strong> in alto a destra per importare i listini Arval, Ayvens o Leasys.'
-                    : 'Nessuno stock pubblicato al momento. Riprova tra poco cliccando su <strong>Aggiorna Dati ↻</strong>.')
+                    : 'Nessuno stock pubblicato al momento.')
                   : 'Nessuna vettura trovata con i filtri selezionati. Prova a modificare la ricerca o clicca su <strong>Azzera Filtri</strong>.'}
               </td>
             </tr>
@@ -2331,6 +2334,7 @@
         });
 
         syncOnlineBtn.addEventListener("click", () => {
+          if (!isMaster()) return;
           localStorage.removeItem(ARCHIVE_CLEARED_KEY);
           fetchOnlineStock(false);
         });
