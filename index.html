@@ -1592,74 +1592,61 @@
                   break;
                 }
                 if (bestRows.length === 0) bestRows = rows;
-      let isFetchingOnline = false;
-      let lastOnlineCheckAt = 0;
+              }
+            }
 
-      async function fetchOnlineStock(silent = true) {
-        if (isFetchingOnline) return false;
-        isFetchingOnline = true;
-        lastOnlineCheckAt = Date.now();
+            if (!detectedProvider) {
+              detectedProvider = detectProviderFromRows(bestRows, file.name);
+            }
 
-        const syncBtn = document.getElementById("syncOnlineBtn");
-        const origBtnText = syncBtn ? syncBtn.textContent : "Ricarica stock online ↻";
-        if (!silent && syncBtn) {
-          syncBtn.disabled = true;
-          syncBtn.textContent = "Ricarica in corso...";
+            if (!detectedProvider) {
+              errors.push(`${file.name}: impossibile riconoscere il noleggiatore (rinomina il file includendo Arval, Ayvens o Leasys).`);
+              continue;
+            }
+
+            let parsedVehicles = [];
+            if (detectedProvider === "Arval") parsedVehicles = parseArvalRows(bestRows);
+            else if (detectedProvider === "Ayvens") parsedVehicles = parseAyvensRows(bestRows);
+            else if (detectedProvider === "Leasys") parsedVehicles = parseLeasysRows(bestRows);
+
+            if (parsedVehicles.length === 0) {
+              state.draft[detectedProvider] = {
+                vehicles: [],
+                fileName: file.name,
+                uploadedAt: uploadedAtRome,
+                valid: false,
+                statusText: "Non valido (0 vetture estratte dal file)"
+              };
+              errors.push(`${file.name} (${detectedProvider}): nessuna vettura valida estratta.`);
+              continue;
+            }
+
+            // Sostituisce integralmente la bozza del noleggiatore senza sommare
+            state.draft[detectedProvider] = {
+              vehicles: parsedVehicles,
+              fileName: file.name,
+              uploadedAt: uploadedAtRome,
+              valid: true,
+              statusText: `Valido (${parsedVehicles.length.toLocaleString("it-IT")} vetture pronte in bozza)`
+            };
+            loadedProviders.push(`${detectedProvider} (${parsedVehicles.length.toLocaleString("it-IT")})`);
+          } catch (err) {
+            console.error(err);
+            errors.push(`${file.name}: file non valido o illeggibile (${err.message})`);
+          }
         }
 
-        const cacheBuster = `?t=${Date.now()}&r=${Math.random().toString(36).slice(2)}`;
-        const urls = [
-          `./${GITHUB_FILE_PATH}${cacheBuster}`,
-          `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${GITHUB_FILE_PATH}${cacheBuster}`
-        ];
+        saveDraftToStorage();
+        updateProviderCards();
 
-        try {
-          for (const url of urls) {
-            try {
-              const resp = await fetch(url, {
-                cache: "no-store",
-                headers: {
-                  "Cache-Control": "no-cache, no-store, must-revalidate",
-                  "Pragma": "no-cache",
-                  "Expires": "0"
-                }
-              });
-              if (!resp.ok) continue;
-              const data = await resp.json();
-              const payload = data && data.providers ? data.providers : data;
-              if (normalizeLoadedProviders(payload)) {
-                if (data && data.publishedAtRome) {
-                  state.lastPublishedAtRome = cleanStr(data.publishedAtRome);
-                } else if (data && data.publishedAt) {
-                  state.lastPublishedAtRome = formatRomeDateTime(new Date(data.publishedAt));
-                }
-                // Salva solo lo stock pubblicato; la bozza (state.draft) resta intatta
-                saveToStorage();
-                updateProviderCards();
-                updateLastPublishedBadge();
-                populateDynamicFilterOptions();
-                applyFiltersAndRender();
-                if (!silent && isMaster()) {
-                  showPublishStatus("Stock online ricaricato con successo. I file in bozza sono rimasti intatti.", true);
-                }
-                return true;
-              }
-            } catch (e) {}
-          }
-
-          // In caso di fallimento mantiene visibile l'ultimo stock disponibile e la data precedente
-          updateProviderCards();
-          updateLastPublishedBadge();
-          if (!silent && isMaster()) {
-            showPublishStatus("Impossibile recuperare un nuovo stock online: mantenuto l'ultimo stock disponibile.", false);
-          }
-          return false;
-        } finally {
-          isFetchingOnline = false;
-          if (!silent && syncBtn) {
-            syncBtn.disabled = false;
-            syncBtn.textContent = origBtnText;
-          }
+        if (errors.length > 0) {
+          showAlert(errors.join(" | "));
+        }
+        if (loadedProviders.length > 0) {
+          showPublishStatus(
+            `Bozza aggiornata per: ${loadedProviders.join(", ")}. ${isDraftReadyToPublish() ? "Tutti e 3 i listini sono validi: puoi procedere con Pubblica stock." : "Carica i listini mancanti prima di pubblicare."}`,
+            errors.length === 0
+          );
         }
       }
 
@@ -1749,45 +1736,75 @@
         }
       }
 
+      let isFetchingOnline = false;
+      let lastOnlineCheckAt = 0;
+
       async function fetchOnlineStock(silent = true) {
-        const statusTxt = document.getElementById("archiveStatusText");
-        if (!silent) statusTxt.textContent = "Aggiornamento da cloud...";
-        const cacheBuster = `?t=${Date.now()}`;
+        if (isFetchingOnline) return false;
+        isFetchingOnline = true;
+        lastOnlineCheckAt = Date.now();
+
+        const syncBtn = document.getElementById("syncOnlineBtn");
+        const origBtnText = syncBtn ? syncBtn.textContent : "Ricarica stock online ↻";
+        if (!silent && syncBtn) {
+          syncBtn.disabled = true;
+          syncBtn.textContent = "Ricarica in corso...";
+        }
+
+        const cacheBuster = `?t=${Date.now()}&r=${Math.random().toString(36).slice(2)}`;
         const urls = [
           `./${GITHUB_FILE_PATH}${cacheBuster}`,
           `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${GITHUB_FILE_PATH}${cacheBuster}`
         ];
 
-        for (const url of urls) {
-          try {
-            const resp = await fetch(url, { cache: "no-store" });
-            if (!resp.ok) continue;
-            const data = await resp.json();
-            const payload = data && data.providers ? data.providers : data;
-            if (normalizeLoadedProviders(payload)) {
-              if (data && data.publishedAtRome) {
-                state.lastPublishedAtRome = cleanStr(data.publishedAtRome);
-              } else if (data && data.publishedAt) {
-                state.lastPublishedAtRome = formatRomeDateTime(new Date(data.publishedAt));
+        try {
+          for (const url of urls) {
+            try {
+              const resp = await fetch(url, {
+                cache: "no-store",
+                headers: {
+                  "Cache-Control": "no-cache, no-store, must-revalidate",
+                  "Pragma": "no-cache",
+                  "Expires": "0"
+                }
+              });
+              if (!resp.ok) continue;
+              const data = await resp.json();
+              const payload = data && data.providers ? data.providers : data;
+              if (normalizeLoadedProviders(payload)) {
+                if (data && data.publishedAtRome) {
+                  state.lastPublishedAtRome = cleanStr(data.publishedAtRome);
+                } else if (data && data.publishedAt) {
+                  state.lastPublishedAtRome = formatRomeDateTime(new Date(data.publishedAt));
+                }
+                // Salva solo lo stock pubblicato; la bozza (state.draft) resta intatta
+                saveToStorage();
+                updateProviderCards();
+                updateLastPublishedBadge();
+                populateDynamicFilterOptions();
+                applyFiltersAndRender();
+                if (!silent && isMaster()) {
+                  showPublishStatus("Stock online ricaricato con successo. I file in bozza sono rimasti intatti.", true);
+                }
+                return true;
               }
-              saveToStorage();
-              updateProviderCards();
-              updateLastPublishedBadge();
-              populateDynamicFilterOptions();
-              applyFiltersAndRender();
-              if (!silent && isMaster()) {
-                showPublishStatus("Stock sincronizzato con successo dall'archivio online.", true);
-              }
-              return true;
-            }
-          } catch (e) {}
+            } catch (e) {}
+          }
+
+          // In caso di fallimento mantiene visibile l'ultimo stock disponibile e la data precedente
+          updateProviderCards();
+          updateLastPublishedBadge();
+          if (!silent && isMaster()) {
+            showPublishStatus("Impossibile recuperare un nuovo stock online: mantenuto l'ultimo stock disponibile.", false);
+          }
+          return false;
+        } finally {
+          isFetchingOnline = false;
+          if (!silent && syncBtn) {
+            syncBtn.disabled = false;
+            syncBtn.textContent = origBtnText;
+          }
         }
-        updateProviderCards();
-        updateLastPublishedBadge();
-        if (!silent && isMaster()) {
-          showPublishStatus("Nessuno stock online pubblicato al momento.", false);
-        }
-        return false;
       }
 
       function utf8ToBase64(str) {
@@ -2582,7 +2599,14 @@
 
         logoutBtn.addEventListener("click", () => {
           sessionStorage.removeItem(AUTH_SESSION_KEY);
-          location.reload();
+          state.currentUser = "";
+          state.currentRole = "viewer";
+          document.getElementById("uploadDrawer").classList.add("hidden");
+          document.getElementById("appContainer").classList.add("hidden");
+          document.getElementById("loginUser").value = "";
+          document.getElementById("loginPass").value = "";
+          document.getElementById("loginErrorMsg").classList.add("hidden");
+          document.getElementById("loginOverlay").classList.remove("hidden");
         });
 
         syncOnlineBtn.addEventListener("click", () => {
