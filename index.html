@@ -437,7 +437,6 @@
         <div class="status-pill" id="lastPublishedPill" title="Data e ora dell'ultima pubblicazione online (Europe/Rome)">
           <span id="lastPublishedText">Ultimo aggiornamento pubblicato: —</span>
         </div>
-        <button type="button" class="btn btn-secondary" id="syncOnlineBtn" title="Recupera l'ultimo stock pubblicato online senza alterare la bozza">Ricarica stock online ↻</button>
         <button type="button" class="btn btn-primary hidden" id="toggleUploadBtn">Carica listini ▼</button>
         <button type="button" class="btn btn-secondary" id="logoutBtn" title="Blocca la sessione">Esci</button>
       </div>
@@ -1744,13 +1743,6 @@
         isFetchingOnline = true;
         lastOnlineCheckAt = Date.now();
 
-        const syncBtn = document.getElementById("syncOnlineBtn");
-        const origBtnText = syncBtn ? syncBtn.textContent : "Ricarica stock online ↻";
-        if (!silent && syncBtn) {
-          syncBtn.disabled = true;
-          syncBtn.textContent = "Ricarica in corso...";
-        }
-
         const cacheBuster = `?t=${Date.now()}&r=${Math.random().toString(36).slice(2)}`;
         const urls = [
           `./${GITHUB_FILE_PATH}${cacheBuster}`,
@@ -1800,10 +1792,6 @@
           return false;
         } finally {
           isFetchingOnline = false;
-          if (!silent && syncBtn) {
-            syncBtn.disabled = false;
-            syncBtn.textContent = origBtnText;
-          }
         }
       }
 
@@ -2172,6 +2160,15 @@
         const pubBtn = document.getElementById("publishGithubBtn");
         if (pubBtn) {
           pubBtn.disabled = !isDraftReadyToPublish();
+        }
+
+        const cfgBtn = document.getElementById("configGithubBtn");
+        if (cfgBtn) {
+          const hasTok = Boolean(cleanStr(localStorage.getItem(GITHUB_TOKEN_KEY)));
+          cfgBtn.textContent = hasTok ? "Token Agente Salvato ✓ 🔑" : "Imposta Token Agente 🔑";
+          cfgBtn.style.borderColor = hasTok ? "#86efac" : "#f59e0b";
+          cfgBtn.style.background = hasTok ? "#f0fdf4" : "#fffbeb";
+          cfgBtn.style.color = hasTok ? "#166534" : "#92400e";
         }
       }
 
@@ -2587,7 +2584,6 @@
         const closeUploadBtn = document.getElementById("closeUploadBtn");
         const fileInput = document.getElementById("fileInput");
         const browseFilesBtn = document.getElementById("browseFilesBtn");
-        const syncOnlineBtn = document.getElementById("syncOnlineBtn");
         const publishGithubBtn = document.getElementById("publishGithubBtn");
         const configGithubBtn = document.getElementById("configGithubBtn");
         const githubTokenBox = document.getElementById("githubTokenBox");
@@ -2607,10 +2603,6 @@
           document.getElementById("loginPass").value = "";
           document.getElementById("loginErrorMsg").classList.add("hidden");
           document.getElementById("loginOverlay").classList.remove("hidden");
-        });
-
-        syncOnlineBtn.addEventListener("click", () => {
-          fetchOnlineStock(false);
         });
 
         // Controllo automatico dello stock online quando l'utente torna sulla scheda
@@ -2657,11 +2649,13 @@
           const val = cleanStr(githubTokenInput.value);
           if (!val) {
             localStorage.removeItem(GITHUB_TOKEN_KEY);
+            updateProviderCards();
             showPublishStatus("Token rimosso dal browser.", false);
             return;
           }
           localStorage.setItem(GITHUB_TOKEN_KEY, val);
           githubTokenBox.classList.add("hidden");
+          updateProviderCards();
           showPublishStatus("Token agente salvato! Ora puoi cliccare su Pubblica stock.", true);
         });
 
