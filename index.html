@@ -437,7 +437,7 @@
         <div class="status-pill" id="lastPublishedPill" title="Data e ora dell'ultima pubblicazione online (Europe/Rome)">
           <span id="lastPublishedText">Ultimo aggiornamento pubblicato: —</span>
         </div>
-        <button type="button" class="btn btn-secondary hidden" id="syncOnlineBtn" title="Ricarica lo stock pubblicato online">Aggiorna Dati ↻</button>
+        <button type="button" class="btn btn-secondary" id="syncOnlineBtn" title="Recupera l'ultimo stock pubblicato online senza alterare la bozza">Ricarica stock online ↻</button>
         <button type="button" class="btn btn-primary hidden" id="toggleUploadBtn">Carica listini ▼</button>
         <button type="button" class="btn btn-secondary" id="logoutBtn" title="Blocca la sessione">Esci</button>
       </div>
@@ -823,18 +823,15 @@
 
       function applyRolePermissions() {
         const uploadBtn = document.getElementById("toggleUploadBtn");
-        const syncBtn = document.getElementById("syncOnlineBtn");
         const uploadDrawer = document.getElementById("uploadDrawer");
         const roleBadge = document.getElementById("roleBadge");
 
         if (isMaster()) {
           uploadBtn.classList.remove("hidden");
-          syncBtn.classList.remove("hidden");
           roleBadge.textContent = `Master (${state.currentUser})`;
           roleBadge.className = "role-badge role-master";
         } else {
           uploadBtn.classList.add("hidden");
-          syncBtn.classList.add("hidden");
           uploadDrawer.classList.add("hidden");
           roleBadge.textContent = `Consultazione (${state.currentUser})`;
           roleBadge.className = "role-badge role-viewer";
@@ -1595,73 +1592,73 @@
                   break;
                 }
                 if (bestRows.length === 0) bestRows = rows;
-              }
-            }
+      let isFetchingOnline = false;
+      let lastOnlineCheckAt = 0;
 
-            if (!detectedProvider) {
-              detectedProvider = detectProviderFromRows(bestRows, file.name);
-            }
+      async function fetchOnlineStock(silent = true) {
+        if (isFetchingOnline) return false;
+        isFetchingOnline = true;
+        lastOnlineCheckAt = Date.now();
 
-            if (!detectedProvider) {
-              errors.push(`${file.name}: noleggiatore non riconosciuto (usa un file Arval, Ayvens o Leasys valido).`);
-              continue;
-            }
-
-            let parsedVehicles = [];
-            if (detectedProvider === "Arval") parsedVehicles = parseArvalRows(bestRows);
-            else if (detectedProvider === "Ayvens") parsedVehicles = parseAyvensRows(bestRows);
-            else if (detectedProvider === "Leasys") parsedVehicles = parseLeasysRows(bestRows);
-
-            if (parsedVehicles.length === 0) {
-              // Sostituisce la bozza del noleggiatore marcandola come non valida (0 vetture)
-              state.draft[detectedProvider] = {
-                vehicles: [],
-                fileName: file.name,
-                uploadedAt: uploadedAtRome,
-                valid: false,
-                statusText: "Errore: file vuoto o nessuna vettura valida trovata"
-              };
-              errors.push(`${file.name} (${detectedProvider}): file non valido o 0 vetture estratte.`);
-              continue;
-            }
-
-            // Sostituisce integralmente la bozza per questo noleggiatore (mai somma duplicati)
-            state.draft[detectedProvider] = {
-              vehicles: parsedVehicles.map(sanitizeVehicleForPublish),
-              fileName: file.name,
-              uploadedAt: uploadedAtRome,
-              valid: true,
-              statusText: `Valido (${parsedVehicles.length.toLocaleString("it-IT")} vetture pronte in bozza)`
-            };
-            loadedProviders.push(`${detectedProvider} (${parsedVehicles.length.toLocaleString("it-IT")} vetture)`);
-          } catch (err) {
-            console.error(err);
-            const fallbackProv = detectProviderFromRows([], file.name);
-            if (fallbackProv) {
-              state.draft[fallbackProv] = {
-                vehicles: [],
-                fileName: file.name,
-                uploadedAt: uploadedAtRome,
-                valid: false,
-                statusText: `Errore lettura file: ${err.message}`
-              };
-            }
-            errors.push(`${file.name}: errore lettura (${err.message})`);
-          }
+        const syncBtn = document.getElementById("syncOnlineBtn");
+        const origBtnText = syncBtn ? syncBtn.textContent : "Ricarica stock online ↻";
+        if (!silent && syncBtn) {
+          syncBtn.disabled = true;
+          syncBtn.textContent = "Ricarica in corso...";
         }
 
-        saveDraftToStorage();
-        updateProviderCards();
+        const cacheBuster = `?t=${Date.now()}&r=${Math.random().toString(36).slice(2)}`;
+        const urls = [
+          `./${GITHUB_FILE_PATH}${cacheBuster}`,
+          `https://raw.githubusercontent.com/${GITHUB_OWNER}/${GITHUB_REPO}/${GITHUB_BRANCH}/${GITHUB_FILE_PATH}${cacheBuster}`
+        ];
 
-        if (errors.length > 0) {
-          showAlert(`Verifica listini: ${errors.join(" | ")} — Lo stock online attuale non è stato modificato.`);
-          showPublishStatus("Alcuni file presentano errori. Correggi i listini non validi prima di pubblicare.", false);
-        } else if (loadedProviders.length > 0) {
-          if (isDraftReadyToPublish()) {
-            showPublishStatus(`Bozza aggiornata (${loadedProviders.join(", ")}). Tutti e 3 i listini sono validi: puoi procedere con "Pubblica stock".`, true);
-          } else {
-            const missing = ["Arval", "Ayvens", "Leasys"].filter((p) => !state.draft[p].valid);
-            showPublishStatus(`Caricato in bozza: ${loadedProviders.join(", ")}. Mancano ancora: ${missing.join(", ")} per abilitare "Pubblica stock".`, true);
+        try {
+          for (const url of urls) {
+            try {
+              const resp = await fetch(url, {
+                cache: "no-store",
+                headers: {
+                  "Cache-Control": "no-cache, no-store, must-revalidate",
+                  "Pragma": "no-cache",
+                  "Expires": "0"
+                }
+              });
+              if (!resp.ok) continue;
+              const data = await resp.json();
+              const payload = data && data.providers ? data.providers : data;
+              if (normalizeLoadedProviders(payload)) {
+                if (data && data.publishedAtRome) {
+                  state.lastPublishedAtRome = cleanStr(data.publishedAtRome);
+                } else if (data && data.publishedAt) {
+                  state.lastPublishedAtRome = formatRomeDateTime(new Date(data.publishedAt));
+                }
+                // Salva solo lo stock pubblicato; la bozza (state.draft) resta intatta
+                saveToStorage();
+                updateProviderCards();
+                updateLastPublishedBadge();
+                populateDynamicFilterOptions();
+                applyFiltersAndRender();
+                if (!silent && isMaster()) {
+                  showPublishStatus("Stock online ricaricato con successo. I file in bozza sono rimasti intatti.", true);
+                }
+                return true;
+              }
+            } catch (e) {}
+          }
+
+          // In caso di fallimento mantiene visibile l'ultimo stock disponibile e la data precedente
+          updateProviderCards();
+          updateLastPublishedBadge();
+          if (!silent && isMaster()) {
+            showPublishStatus("Impossibile recuperare un nuovo stock online: mantenuto l'ultimo stock disponibile.", false);
+          }
+          return false;
+        } finally {
+          isFetchingOnline = false;
+          if (!silent && syncBtn) {
+            syncBtn.disabled = false;
+            syncBtn.textContent = origBtnText;
           }
         }
       }
@@ -2589,8 +2586,19 @@
         });
 
         syncOnlineBtn.addEventListener("click", () => {
-          if (!isMaster()) return;
           fetchOnlineStock(false);
+        });
+
+        // Controllo automatico dello stock online quando l'utente torna sulla scheda
+        document.addEventListener("visibilitychange", () => {
+          if (document.visibilityState === "visible" && appInitialized && Date.now() - lastOnlineCheckAt > 4000) {
+            fetchOnlineStock(true);
+          }
+        });
+        window.addEventListener("focus", () => {
+          if (appInitialized && Date.now() - lastOnlineCheckAt > 4000) {
+            fetchOnlineStock(true);
+          }
         });
 
         publishGithubBtn.addEventListener("click", () => {
