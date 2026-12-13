@@ -1053,7 +1053,8 @@
       }
 
       function normalizeFuel(rawFuel, versionText, brand = "", model = "") {
-        const txt = `${cleanStr(rawFuel)} ${cleanStr(brand)} ${cleanStr(model)} ${cleanStr(versionText)}`.toUpperCase();
+        const rawUpper = cleanStr(rawFuel).toUpperCase();
+        const txt = `${rawUpper} ${cleanStr(brand)} ${cleanStr(model)} ${cleanStr(versionText)}`.toUpperCase();
         if (!txt) return "N/D";
 
         // 1. Ibrido Plug-in (PHEV, 4xe, T8, DM-i, TFSI e, ecc.)
@@ -1066,24 +1067,14 @@
           /\bE-HYBRID\b/.test(txt) || /\bGTE\b/.test(txt)
         ) return "Ibrido Plug-in";
 
-        // 2. Elettrico (BEV, Electric, kWh, Elektro, modelli 100% elettrici)
-        if (
-          txt.includes("ELETTR") || txt.includes("ELECTRIC") || txt.includes("ELEKTRO") ||
-          txt.includes("BEV") || txt.includes("100% ELETTR") || /\bEV\b/.test(txt) ||
-          /\b\d+(?:[.,]\d+)?\s*KWH\b/.test(txt) || /\bE-TRON\b/.test(txt) ||
-          /\bID\.\s*[3457]\b/.test(txt) || /\bID\.\s*BUZZ\b/.test(txt) ||
-          /\bEQ[ABCESV]\b/.test(txt) || /\bI[X457]\b/.test(txt) || /\bIX[123]\b/.test(txt) ||
-          /\b(500E|600E|EX30|EX40|EC40|MG4|MG5|MARVEL R|DOLPHIN|ATTO\s*3|RZ\s*350E|RZ\s*450E)\b/.test(txt) ||
-          (/\bBYD\b/.test(txt) && /\b(SEAL|HAN|TANG)\b/.test(txt) && !/\bDM[\s-]?I\b/.test(txt))
-        ) return "Elettrico";
-
-        // 3. Ibrido: sempre classificato esclusivamente come Ibrido Diesel o Ibrido Benzina
+        // 2. Ibrido (Mild / Full Hybrid — precede Elettrico perché Ayvens spesso indica "Electric" o "Petrol/Electric" su modelli Hybrid)
         const isHybridKeyword =
           txt.includes("MILD") || txt.includes("MHEV") || txt.includes("M-HYBRID") ||
           txt.includes("MHYBRID") || txt.includes("FULL HYBRID") || txt.includes("FHEV") ||
           txt.includes("HEV") || txt.includes("IBRID") || txt.includes("HYBRID") ||
           txt.includes("E-TECH") || txt.includes("E-POWER") || txt.includes("E-SKYACTIV") ||
           txt.includes("E-BOXER") || txt.includes("SHVS") || txt.includes("S-HYBRID") ||
+          txt.includes("PETROL/ELECTRIC") || txt.includes("DIESEL/ELECTRIC") ||
           /\bETSI\b/.test(txt) || /\bE-DCT\b/.test(txt) || /\bEDCT\b/.test(txt) ||
           (/\bVOLVO\b/.test(txt) && /\b[BT][3456]\b/.test(txt));
 
@@ -1102,6 +1093,18 @@
         if (isHybridKeyword) {
           return hasDieselMarker ? "Ibrido Diesel" : "Ibrido Benzina";
         }
+
+        // 3. Elettrico (BEV, Electric, kWh, Elektro, modelli 100% elettrici)
+        if (
+          rawUpper === "ELECTRIC" || rawUpper === "ELETTRICO" || rawUpper === "ELETTRICA" ||
+          txt.includes("ELETTR") || txt.includes("ELECTRIC") || txt.includes("ELEKTRO") ||
+          txt.includes("BEV") || txt.includes("100% ELETTR") || /\bEV\b/.test(txt) ||
+          /\b\d+(?:[.,]\d+)?\s*KWH\b/.test(txt) || /\bE-TRON\b/.test(txt) ||
+          /\bID\.\s*[3457]\b/.test(txt) || /\bID\.\s*BUZZ\b/.test(txt) ||
+          /\bEQ[ABCESV]\b/.test(txt) || /\bI[X457]\b/.test(txt) || /\bIX[123]\b/.test(txt) ||
+          /\b(500E|600E|EX30|EX40|EC40|MG4|MG5|MARVEL R|DOLPHIN|ATTO\s*3|RZ\s*350E|RZ\s*450E)\b/.test(txt) ||
+          (/\bBYD\b/.test(txt) && /\b(SEAL|HAN|TANG)\b/.test(txt) && !/\bDM[\s-]?I\b/.test(txt))
+        ) return "Elettrico";
 
         // 4. GPL & Metano
         if (txt.includes("GPL") || txt.includes("LPG") || txt.includes("ECO-G") || txt.includes("BIFUEL")) return "GPL";
