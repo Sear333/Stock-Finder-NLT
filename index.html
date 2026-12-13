@@ -1057,17 +1057,17 @@
         const txt = `${rawUpper} ${cleanStr(brand)} ${cleanStr(model)} ${cleanStr(versionText)}`.toUpperCase();
         if (!txt) return "N/D";
 
-        // 1. Ibrido Plug-in (PHEV, 4xe, T8, DM-i, TFSI e, ecc.)
+        // 1. Ibrido Plug-in (PHEV, 4xe, T8, DM-i, TFSI e, e-Hybrid, GTE, ecc.)
         if (
           txt.includes("PLUG-IN") || txt.includes("PLUG IN") || txt.includes("PHEV") ||
           /\bDM[\s-]?I\b/.test(txt) || /\b4XE\b/.test(txt) || /\bT8\b/.test(txt) ||
-          /\bP[234]00E\b/.test(txt) || /\b\d{2,3}\s*TFSI\s*E\b/.test(txt) ||
+          /\bP[234]00E\b/.test(txt) || /\bTFSI\s*E\b/.test(txt) ||
           /\b(250|300|330|530|745|750)E\b/.test(txt) ||
           /\b(?:XDRIVE|SDRIVE)?\s*(?:20|25|30|40|45|50|60)E\b/.test(txt) ||
           /\bE-HYBRID\b/.test(txt) || /\bGTE\b/.test(txt)
         ) return "Ibrido Plug-in";
 
-        // 2. Ibrido (Mild / Full Hybrid — precede Elettrico perché Ayvens spesso indica "Electric" o "Petrol/Electric" su modelli Hybrid)
+        // 2. Ibrido (Mild / Full Hybrid — precede Elettrico e Termico puro)
         const isHybridKeyword =
           txt.includes("MILD") || txt.includes("MHEV") || txt.includes("M-HYBRID") ||
           txt.includes("MHYBRID") || txt.includes("FULL HYBRID") || txt.includes("FHEV") ||
@@ -1080,7 +1080,7 @@
 
         const hasDieselMarker =
           txt.includes("DIESEL") || txt.includes("GASOLIO") || txt.includes("TURBODIESEL") ||
-          /\bTD\b/.test(txt) || /\bJTD[M]?\b/.test(txt) || txt.includes("TDI") ||
+          /\bTD\b/.test(txt) || /\bJTD[M]?\b/.test(txt) || /\bTDI\b/.test(txt) ||
           txt.includes("HDI") || txt.includes("BLUEHDI") || txt.includes("MULTIJET") ||
           txt.includes("MJT") || txt.includes("DCI") || txt.includes("CDTI") ||
           txt.includes("TDCI") || txt.includes("CRDI") || txt.includes("ECOBLUE") ||
@@ -1094,7 +1094,32 @@
           return hasDieselMarker ? "Ibrido Diesel" : "Ibrido Benzina";
         }
 
-        // 3. Elettrico (BEV, Electric, kWh, Elektro, modelli 100% elettrici)
+        // 3. GPL & Metano (prima di Elettrico per evitare falsi positivi da colonna fuel sporca)
+        if (txt.includes("GPL") || txt.includes("LPG") || txt.includes("ECO-G") || txt.includes("BIFUEL")) return "GPL";
+        if (txt.includes("METANO") || txt.includes("CNG") || txt.includes("TGI")) return "Metano";
+
+        // 4. Diesel (precede Elettrico: se c'è TDI/Diesel nel modello/versione è Diesel anche se fuel riporta Electric)
+        if (
+          hasDieselMarker ||
+          /\b\d{3}\s*D\b/.test(txt) ||
+          /\bD[2345]\b/.test(txt)
+        ) return "Diesel";
+
+        // 5. Benzina (precede Elettrico: se c'è TFSI/TSI/PureTech/Benzina nel modello/versione è Benzina)
+        if (
+          txt.includes("BENZINA") || txt.includes("PETROL") || /\bTSI\b/.test(txt) ||
+          /\bTFSI\b/.test(txt) || txt.includes("PURETECH") || /\bTCE\b/.test(txt) ||
+          txt.includes("FIREFLY") || /\bGSE\b/.test(txt) || txt.includes("ECOBOOST") ||
+          /\bVTI\b/.test(txt) || /\bMPI\b/.test(txt) || txt.includes("T-JET") ||
+          txt.includes("MULTIAIR") || txt.includes("SKYACTIV-G") || txt.includes("DIG-T") ||
+          txt.includes("T-GDI") || txt.includes("TGDI") || /\bGDI\b/.test(txt) ||
+          txt.includes("VTEC") || /\bTB\b/.test(txt) || /\bV6\b/.test(txt) ||
+          /\bV8\b/.test(txt) || txt.includes("QUADRIFOGLIO") ||
+          /\b\d{3}\s*I\b/.test(txt) || /\bP(200|250|300|400)\b/.test(txt) ||
+          /\b(1\.0|1\.2|1\.3|1\.4|1\.5|1\.6|2\.0)\s*(TURBO|CV)\b/.test(txt)
+        ) return "Benzina";
+
+        // 6. Elettrico (solo se non ha alcun motore termico o ibrido sopra)
         if (
           rawUpper === "ELECTRIC" || rawUpper === "ELETTRICO" || rawUpper === "ELETTRICA" ||
           txt.includes("ELETTR") || txt.includes("ELECTRIC") || txt.includes("ELEKTRO") ||
@@ -1105,31 +1130,6 @@
           /\b(500E|600E|EX30|EX40|EC40|MG4|MG5|MARVEL R|DOLPHIN|ATTO\s*3|RZ\s*350E|RZ\s*450E)\b/.test(txt) ||
           (/\bBYD\b/.test(txt) && /\b(SEAL|HAN|TANG)\b/.test(txt) && !/\bDM[\s-]?I\b/.test(txt))
         ) return "Elettrico";
-
-        // 4. GPL & Metano
-        if (txt.includes("GPL") || txt.includes("LPG") || txt.includes("ECO-G") || txt.includes("BIFUEL")) return "GPL";
-        if (txt.includes("METANO") || txt.includes("CNG") || txt.includes("TGI")) return "Metano";
-
-        // 5. Diesel
-        if (
-          hasDieselMarker ||
-          /\b\d{3}\s*D\b/.test(txt) ||
-          /\bD[2345]\b/.test(txt)
-        ) return "Diesel";
-
-        // 6. Benzina
-        if (
-          txt.includes("BENZINA") || txt.includes("PETROL") || txt.includes("TSI") ||
-          txt.includes("TFSI") || txt.includes("PURETECH") || txt.includes("TCE") ||
-          txt.includes("FIREFLY") || txt.includes("GSE") || txt.includes("ECOBOOST") ||
-          txt.includes("VTI") || txt.includes("MPI") || txt.includes("T-JET") ||
-          txt.includes("MULTIAIR") || txt.includes("SKYACTIV-G") || txt.includes("DIG-T") ||
-          txt.includes("T-GDI") || txt.includes("TGDI") || /\bGDI\b/.test(txt) ||
-          txt.includes("VTEC") || /\bTB\b/.test(txt) || /\bV6\b/.test(txt) ||
-          /\bV8\b/.test(txt) || txt.includes("QUADRIFOGLIO") ||
-          /\b\d{3}\s*I\b/.test(txt) || /\bP(200|250|300|400)\b/.test(txt) ||
-          /\b(1\.0|1\.2|1\.3|1\.4|1\.5|1\.6|2\.0)\s*(TURBO|CV|KW)\b/.test(txt)
-        ) return "Benzina";
 
         const cleanedRaw = cleanStr(rawFuel);
         if (cleanedRaw && cleanedRaw !== "-" && cleanedRaw.toUpperCase() !== "N/D") return cleanedRaw;
